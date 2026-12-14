@@ -405,7 +405,7 @@ function receiptPage(id) {
   if (!m.toName) return oldReceipt(m);
   const kind = m.type === 'pay' ? 'pago' : 'transferencia';
   const logo = LOGO_DEF;
-  const CU = S.custom || {}, LSRC = CU.logo || LOGO_ARCHIVO, logoHtml = LSRC ? `<img src="${LSRC}" alt="" onerror="this.outerHTML=LOGO_DEF" class="block max-h-[64px] max-w-[75%] w-auto object-contain">` : logo;
+  const CU = S.custom || {}, LSRC = CU.logo || LOGO_ARCHIVO, logoHtml = LSRC ? `<img src="${LSRC}" alt="" onerror="this.outerHTML=LOGO_DEF" class="block max-h-[110px] max-w-[90%] w-auto object-contain">` : logo;
   const line = '<hr class="border-[#D5D8EA] my-5">';
   const party = (b, n, ent, a, cuit, last) => `<div class="flex gap-3"><div class="flex flex-col items-center">${badge(b, 22)}${last ? '' : '<i class="flex-1 w-px bg-[#C9CCE0] mt-1"></i>'}</div>
     <div class="${last ? '' : 'pb-6'} min-w-0"><p class="rn font-bold leading-tight">${esc(n)}</p><p class="rf text-[var(--mute)] mt-1">${ent}</p><p class="rf text-[var(--mute)]">${a}</p><p class="rf text-[var(--mute)]">CUIT/CUIL: ${cuit}</p></div></div>`;
@@ -443,7 +443,7 @@ async function drawBadge(x, k, cx, cy, r) {
   x.restore();
 }
 async function receiptCanvas(m) {
-  const W = 1080, P = 72, H = 1900, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  const W = 1080, P = 72, H = 1960, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
   const F = (w, z) => `${w} ${z}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   const T = (t, px, py, w, z, col, al) => { x.font = F(w, z); x.fillStyle = col; x.textAlign = al || 'left'; x.textBaseline = 'alphabetic'; x.fillText(t, px, py); };
   const fit = (t, w, z, maxW) => { while (z > 24) { x.font = F(w, z); if (x.measureText(t).width <= maxW) break; z -= 2; } return z; };
@@ -451,18 +451,18 @@ async function receiptCanvas(m) {
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   x.save(); x.translate(W / 2, H / 2); x.rotate(-Math.PI / 4); x.font = F('900', 270); x.fillStyle = '#E3EAFA'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SIMULACIÓN', 0, 0); x.restore();
   const LSRC = (S.custom && S.custom.logo) || LOGO_ARCHIVO, LG = LSRC ? await loadImg(LSRC) : null;
-  if (LG) { const sc = Math.min(700 / LG.width, 124 / LG.height); x.drawImage(LG, P, P, LG.width * sc, LG.height * sc); }
+  if (LG) { const sc = Math.min(760 / LG.width, 220 / LG.height); x.drawImage(LG, P, P, LG.width * sc, LG.height * sc); }
   else {
     x.beginPath(); x.ellipse(P + 100, P + 62, 100, 62, 0, 0, 6.2832); x.fillStyle = '#1F6BE0'; x.fill(); x.lineWidth = 9; x.strokeStyle = '#0B1F8E'; x.stroke();
     x.font = F('400', 76); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('🤝', P + 100, P + 66);
     T('mercado', P + 235, P + 58, '800', 74, '#0B1F8E'); T('pago', P + 235, P + 128, '800', 74, '#0B1F8E');
   }
   const kind = m.type === 'pay' ? 'pago' : 'transferencia';
-  T('Comprobante de ' + kind, P, 290, '700', 58, '#212235'); T(fFull(m.ts), P, 356, '400', 44, '#5E6085'); hr(410);
-  const [e, c] = split(-m.amount); x.font = F('700', 130); const base = '$ ' + e; T(base, P, 565, '700', 130, '#212235');
-  if (c !== '00') { const wd = x.measureText(base).width; T(c, P + wd + 10, 520, '700', 62, '#212235'); }
-  T('Motivo: Varios', P, 640, '400', 44, '#5E6085'); hr(700);
-  T('Origen y destino', P, 785, '400', 44, '#5E6085');
+  T('Comprobante de ' + kind, P, 360, '700', 58, '#212235'); T(fFull(m.ts), P, 426, '400', 44, '#5E6085'); hr(480);
+  const [e, c] = split(-m.amount); x.font = F('700', 130); const base = '$ ' + e; T(base, P, 635, '700', 130, '#212235');
+  if (c !== '00') { const wd = x.measureText(base).width; T(c, P + wd + 10, 590, '700', 62, '#212235'); }
+  T('Motivo: Varios', P, 710, '400', 44, '#5E6085'); hr(770);
+  T('Origen y destino', P, 855, '400', 44, '#5E6085');
   const tx = P + 112, mw = W - P - tx;
   const party = async (by, k, name, ent, acc, cuit, last) => {
     await drawBadge(x, k, P + 34, by + 34, 34);
@@ -470,12 +470,12 @@ async function receiptCanvas(m) {
     T(name, tx, by + 40, '700', fit(name, '700', 52, mw), '#212235');
     T(ent, tx, by + 100, '400', fit(ent, '400', 44, mw), '#5E6085'); T(acc, tx, by + 155, '400', fit(acc, '400', 44, mw), '#5E6085'); T('CUIT/CUIL: ' + cuit, tx, by + 210, '400', 44, '#5E6085');
   };
-  await party(815, myBk(), YO.nombre, 'Mercado Pago', 'CVU: ' + YO.cvu, YO.cuit);
-  await party(1075, m.bank, m.toName, rawName(m.bank), m.accT + ': ' + m.accV, m.cuit, 1);
-  hr(1340);
-  T('N.º de operación de Mercado Pago', P, 1425, '400', 44, '#5E6085'); T(m.op, P, 1500, '700', 66, '#212235');
-  T('Código de identificación', P, 1610, '400', 44, '#5E6085'); T(m.code, P, 1685, '700', 66, '#212235'); hr(1740);
-  T('Comprobante ficticio con fines educativos.', W / 2, 1810, '400', 32, '#9A9DB5', 'center'); T('No tiene validez legal.', W / 2, 1852, '400', 32, '#9A9DB5', 'center');
+  await party(885, myBk(), YO.nombre, 'Mercado Pago', 'CVU: ' + YO.cvu, YO.cuit);
+  await party(1145, m.bank, m.toName, rawName(m.bank), m.accT + ': ' + m.accV, m.cuit, 1);
+  hr(1410);
+  T('N.º de operación de Mercado Pago', P, 1495, '400', 44, '#5E6085'); T(m.op, P, 1570, '700', 66, '#212235');
+  T('Código de identificación', P, 1680, '400', 44, '#5E6085'); T(m.code, P, 1755, '700', 66, '#212235'); hr(1810);
+  T('Comprobante ficticio con fines educativos.', W / 2, 1880, '400', 32, '#9A9DB5', 'center'); T('No tiene validez legal.', W / 2, 1922, '400', 32, '#9A9DB5', 'center');
   return cv;
 }
 function dlBlob(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
