@@ -32,7 +32,7 @@
   @keyframes sp { to { transform:rotate(360deg) } }
   .sq { width:42px; height:42px; border-radius:14px; background:var(--soft); color:var(--ind); display:flex; align-items:center; justify-content:center; }
   .tbtn { background:#3640C8 !important; position:relative; overflow:hidden; pointer-events:none; }
-  .tfill { position:absolute; left:0; top:0; bottom:0; width:0; background:#262C9B; animation:fillbar 4.2s linear forwards; }
+  .tfill { position:absolute; left:0; top:0; bottom:0; width:0; background:#262C9B; animation:fillbar 7.35s linear forwards; }
   /* La barra avanza, se "traba" un momento a ~40%, vuelve a avanzar, se frena otra vez a ~75% y termina. */
   @keyframes fillbar {
     0% { width:0; animation-timing-function:cubic-bezier(.3,.1,.3,1) }
@@ -402,7 +402,7 @@ function toSummary() {
     <div class="flex justify-center gap-2 mt-3"><i class="w-6 h-2.5 rounded-full bg-[var(--ink)]"></i>${'<i class="w-2.5 h-2.5 rounded-full bg-gray-400"></i>'.repeat(4)}</div>
     ${blob('top:58%')}<div class="p-4 pt-5">${ctaBtn(MODE === 'pay' ? 'Pagar' : 'Transferir', 'doTransfer(this)')}</div>`);
 }
-const BAR_MS = 4200; // duración de la barra del botón (tiene que coincidir con la animación fillbar)
+const BAR_MS = 7350; // duración de la barra del botón (tiene que coincidir con la animación fillbar)
 function doTransfer(btn) {
   if (btn.dataset.busy) return; btn.dataset.busy = 1; primeSound();
   const pay = MODE === 'pay', c = DEST, amt = AMT;
