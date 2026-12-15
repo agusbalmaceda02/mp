@@ -637,7 +637,7 @@ function receiptPage(id) {
   const magoHtml = CU.ad ? `<img src="${CU.ad}" alt="" class="block w-full rounded-[28px] mt-7">` : mago;
   push(`${bar(sqBtn('share', `shareReceipt(${m.id},'share')`) + sqBtn('dl', `shareReceipt(${m.id},'dl')`), '<span class="flex-1 font-semibold text-base truncate">Comprobante de…</span>')}
     <div class="relative overflow-hidden px-4 pt-6 pb-10" style="flex:1 0 auto">
-      <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none"><span class="text-[110px] font-black text-[#EEF3FD] -rotate-45 whitespace-nowrap leading-none">MERCADO PAGO</span></div>
+      <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none"><span class="text-[170px] font-black text-[#EEF3FD] opacity-75 -rotate-45 whitespace-nowrap text-center leading-[.95]">MER<br>CADO<br>PAGO</span></div>
       <div class="relative">${logoHtml}<h1 class="text-[24px] font-bold ${LSRC ? 'mt-2' : 'mt-6'}">Comprobante de ${kind}</h1><p class="text-[15px] text-[var(--mute)] mt-1">${fFull(m.ts)}</p>${line}
       <p class="text-[40px] font-bold mt-6 leading-none">${sup(-m.amount, 'text-[.45em]')}</p><p class="text-[15px] text-[var(--mute)] mt-2">Motivo: Varios</p>${line}
       <p class="text-[15px] text-[var(--mute)] mb-2">Origen y destino</p>
