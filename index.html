@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mercado Pago – Simulador educativo</title>
+<meta name="theme-color" content="#FFE600">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mercado Pago">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root { --yel:#FFE600; --ind:#4252E1; --soft:#E8EEFC; --ink:#212235; --mute:#5E6085; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#e5e5e5; color:var(--ink); -webkit-tap-highlight-color:transparent; }
+  svg.i { width:1.4rem; height:1.4rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  button:focus-visible { outline:2px solid var(--ind); outline-offset:1px; }
+  input, select { outline:none; } input:focus, select:focus { border-color:var(--ind); }
+  .noscroll::-webkit-scrollbar { display:none } .noscroll { scrollbar-width:none }
+  .blob { border-radius:58% 42% 55% 45% / 50% 55% 45% 50%; background:linear-gradient(135deg,#5BC0FF,#2F5BFF); box-shadow:0 6px 16px rgba(47,91,255,.35); }
+  /* Páginas que entran deslizando desde la derecha (slide hacia la izquierda) */
+  .pgw { position:fixed; top:0; left:0; right:0; height:100dvh; display:flex; justify-content:center; pointer-events:none; }
+  .pg { pointer-events:auto; position:relative; width:100%; max-width:28rem; height:100%; background:#fff; overflow-y:auto; display:flex; flex-direction:column; box-shadow:-10px 0 28px rgba(0,0,0,.14); animation:inL .45s cubic-bezier(.2,.8,.2,1); }
+  .pg.out { animation:outR .38s ease-in forwards; }
+  .pg.instant { animation:none; }
+  @keyframes inL { from { transform:translateX(100%) } to { transform:none } }
+  @keyframes outR { from { transform:none } to { transform:translateX(100%) } }
+  .spin { width:42px; height:42px; border:3.5px solid transparent; border-top-color:var(--ind); border-right-color:var(--ind); border-radius:50%; animation:sp .8s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg) } }
+  .sq { width:42px; height:42px; border-radius:14px; background:var(--soft); color:var(--ind); display:flex; align-items:center; justify-content:center; }
+  .tbtn { background:#3640C8 !important; position:relative; overflow:hidden; pointer-events:none; }
+  .tfill { position:absolute; left:0; top:0; bottom:0; width:0; background:#262C9B; animation:fillbar 1.8s cubic-bezier(.35,.1,.4,1) forwards; }
+  @keyframes fillbar { to { width:100% } }
+  .fi { animation:fi .6s ease both } @keyframes fi { from { opacity:0 } to { opacity:1 } }
+  .tk { position:relative; width:70px; height:70px; }
+  .tk .ring { position:absolute; inset:0; width:100%; height:100%; animation:ringA .8s cubic-bezier(.4,0,.2,1) .3s both; }
+  .tk .ring circle { transform-origin:center; animation:dashA .8s ease-in .3s both; }
+  @keyframes ringA { 0% { transform:rotate(-90deg); opacity:1 } 72% { transform:rotate(300deg); opacity:1 } 100% { transform:rotate(430deg) scale(.15); opacity:0 } }
+  @keyframes dashA { 0% { stroke-dasharray:150 52 } 100% { stroke-dasharray:6 196 } }
+  .tk .disc { position:absolute; inset:0; border-radius:50%; background:#1F7A1F; display:flex; align-items:center; justify-content:center; transform:scale(0); animation:discA .4s cubic-bezier(.3,1.5,.5,1) 1.05s forwards; }
+  @keyframes discA { to { transform:scale(1) } }
+  .tk .disc svg { width:44px; height:44px; fill:none; stroke:#fff; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .tk .ck { stroke-dasharray:22; stroke-dashoffset:22; animation:ckA .3s ease-out 1.38s forwards; }
+  @keyframes ckA { to { stroke-dashoffset:0 } }
+  .rf { font-size:clamp(11px,3.6vw,14px); white-space:nowrap; }
+  .rn { font-size:clamp(13px,4.2vw,16px); }
+  .rb { font-size:clamp(16px,5vw,20px); white-space:nowrap; }
+  @media (prefers-reduced-motion: reduce) { .pg, .pg.out, .spin { animation-duration:.01s } }
+</style>
+</head>
+<body>
+<div id="app" class="max-w-md mx-auto min-h-screen bg-white relative pb-28 overflow-x-hidden">
+
+  <div class="absolute inset-x-0 top-0 h-[215px]" style="background:var(--yel);clip-path:polygon(0 0,100% 0,100% 80%,0 100%)"></div>
+
+  <header class="relative z-10 flex items-center justify-between px-4 pt-5">
+    <div class="flex items-center gap-3 min-w-0">
+      <div id="homeLogo" class="w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0"><div class="w-10 h-7 rounded-[50%] bg-[#2D6FE8] flex items-center justify-center text-base">🤝</div></div>
+      <h1 id="hola" class="text-xl font-medium truncate"></h1>
+    </div>
+    <div class="flex gap-3">
+      <button data-toast="La búsqueda no está disponible en el simulador." class="w-12 h-12 rounded-2xl bg-[#FFF3A0] flex items-center justify-center" aria-label="Buscar"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+      <button data-toast="No tenés notificaciones nuevas en el simulador." class="w-12 h-12 rounded-2xl bg-[#FFF3A0] flex items-center justify-center relative" aria-label="Notificaciones">
+        <svg class="i" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0112 0v6l1.5 2h-15zM10 21h4"/></svg>
+        <span class="absolute -top-1 -right-1 bg-red-600 text-white text-[11px] font-semibold rounded-full min-w-[22px] h-[22px] flex items-center justify-center">13</span></button>
+    </div>
+  </header>
+
+  <nav class="relative z-10 flex items-end px-4 mt-5 text-[15px]">
+    <span class="bg-white rounded-t-2xl px-5 py-3 font-semibold">Pesos</span>
+    <button data-toast="En el simulador solo hay cuenta en pesos." class="px-4 py-3">Dólares</button>
+    <button data-toast="En el simulador solo hay cuenta en pesos." class="px-3 py-3">Reservas</button>
+    <button data-toast="En el simulador solo hay cuenta en pesos." class="px-3 py-3">Inversiones</button>
+  </nav>
+
+  <section class="relative z-10 mx-4 bg-white rounded-3xl rounded-tl-none shadow-[0_4px_18px_rgba(0,0,0,.10)] pt-5 pb-6 pl-5">
+    <div class="flex items-center justify-between pr-5">
+      <div class="flex items-center gap-3">
+        <p id="balance" class="text-[40px] leading-none font-semibold tracking-tight"></p>
+        <button id="eye" class="text-[var(--ind)]" aria-label="Mostrar u ocultar saldo"></button>
+      </div>
+      <button data-go="activity" class="text-[var(--ind)]" aria-label="Ver actividad"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <p class="text-green-700 font-medium mt-2 text-[15px]">↑ Rinde 19,7%</p>
+    <div id="actions" class="flex gap-3 mt-5 overflow-x-auto noscroll"></div>
+  </section>
+
+  <section class="px-4 mt-9">
+    <h2 class="text-[22px] font-bold">Créditos</h2>
+    <button data-go="loan" class="text-[var(--ind)] font-medium mt-1">Consultar →</button>
+    <div class="mt-4 border border-[#CBD0E6] rounded-3xl p-5 flex items-center justify-between gap-3">
+      <div><p class="text-[15px]">Mercado Crédito para pagar en hasta 6x</p><p class="text-[26px] font-semibold mt-1">$ 75.000</p></div>
+      <button data-go="loan" class="bg-[var(--ind)] text-white rounded-xl px-4 py-2.5 font-semibold">Conocer</button>
+    </div>
+  </section>
+
+  <section id="activity" class="px-4 mt-9">
+    <h2 class="text-[22px] font-bold mb-2">Actividad</h2>
+    <ul id="history" class="divide-y divide-gray-100"></ul>
+  </section>
+
+  <section class="mt-9">
+    <div class="px-4 flex items-start justify-between">
+      <div><h2 class="text-[22px] font-bold">Beneficios</h2><button data-toast="Los beneficios son ilustrativos en el simulador." class="text-[var(--ind)] font-medium mt-1">Conocer todos →</button></div>
+      <button data-toast="El asistente no está disponible en el simulador." class="blob w-14 h-14 flex items-center justify-center text-white text-2xl" aria-label="Asistente">✦</button>
+    </div>
+    <div class="flex gap-3 overflow-x-auto noscroll px-4 mt-4 pb-2">
+      <div class="shrink-0 w-[78%] bg-[#F5F6FA] rounded-3xl overflow-hidden flex">
+        <div class="p-5 flex-1 flex flex-col justify-between min-h-[190px]">
+          <div><span class="inline-block bg-[var(--yel)] text-xs font-semibold rounded-full px-3 py-1">Todos los sábados</span>
+          <p class="text-[22px] font-medium leading-tight mt-3">20% OFF en Get The Look</p></div>
+          <button data-toast="Beneficio ilustrativo: no se puede usar en el simulador." class="text-[var(--ind)] font-medium text-left">Usar beneficio →</button></div>
+        <div class="w-24 bg-gradient-to-b from-sky-100 to-sky-300 flex items-center justify-center text-5xl">💄</div>
+      </div>
+      <div class="shrink-0 w-[78%] bg-[#F5F6FA] rounded-3xl p-5 flex flex-col justify-between min-h-[190px]">
+        <p class="text-[22px] font-medium">50% OFF</p>
+        <button data-toast="Beneficio ilustrativo: no se puede usar en el simulador." class="text-[var(--ind)] font-medium text-left">Usar beneficio →</button></div>
+    </div>
+    <p class="text-center text-[11px] text-gray-400 mt-6 px-8">Simulador educativo. El dinero, los alias, los préstamos y los beneficios son ficticios. No está afiliado a Mercado Pago.</p>
+    <button data-go="secret" aria-label="Ajustes del simulador" class="mx-auto mt-2 w-12 h-12 flex items-center justify-center"><i class="w-1.5 h-1.5 rounded-full bg-gray-200"></i></button>
+  </section>
+
+  <nav id="tabbar" class="fixed bottom-0 inset-x-0 max-w-md mx-auto z-20 bg-white rounded-t-3xl shadow-[0_-2px_14px_rgba(0,0,0,.10)] flex items-end justify-around px-2 pt-3 pb-3 text-[13px] font-medium"></nav>
+</div>
+<div id="toast" class="hidden fixed bottom-24 inset-x-6 max-w-sm mx-auto z-[90] bg-[var(--ink)] text-white text-sm text-center rounded-xl px-4 py-3"></div>
+
+<script>
+/* ================= CONFIGURACIÓN (editá estos datos) ================= */
+const YO = { corto: 'Agustin', nombre: 'Emiliano Agustin Balmaceda', cuit: '20-44342014-3', cvu: '0000003100056094945088', alias: 'agustin.sim.mp' };
+
+/* ====== LOGO DEL COMPROBANTE ======
+   Para usar tu propio logo sin pasar por los ajustes secretos:
+   1) Guardá tu imagen (PNG) en la MISMA carpeta que este archivo, por ejemplo con el nombre mi-logo.png
+   2) Escribí ese nombre entre las comillas de la línea de abajo:  const LOGO_ARCHIVO = 'mi-logo.png';
+   Si dejás las comillas vacías, se usa el logo de Mercado Pago de abajo (LOGO_DEF). */
+const LOGO_ARCHIVO = '';
+const LOGO_DEF = `<div class="flex items-center gap-2"><span class="w-[64px] h-[42px] rounded-[50%] bg-[#1F6BE0] border-[3px] border-[#0B1F8E] flex items-center justify-center text-xl">🤝</span><span class="font-extrabold text-[#0B1F8E] leading-5 text-[24px]">mercado<br>pago</span></div>`;
+const TEA = 0.80, LIMITE_CREDITO = 75000;
+const BANKS = {
+  mp: { n: 'Mercado Pago', c: '#FFE600', g: '🤝', dark: 1 },
+  nacion: { n: 'Banco Nación', c: '#0B6BB8', g: 'BN' },
+  galicia: { n: 'Banco de Galicia', c: '#F26A00', g: '†' },
+  santander: { n: 'Banco Santander', c: '#EC0000', g: '<svg viewBox="0 0 24 24" style="width:62%;height:62%"><path fill="#fff" d="M12 2c.6 3.6 5 5.6 5 10.6a5 5 0 01-10 0c0-1.8.8-3 1.8-3.8.1 1.6.9 2.6 2 2.8C11.3 8.6 10.6 5.4 12 2z"/></svg>' },
+  nx: { n: 'Naranja X', c: '#FF6A13', g: 'NX' },
+  bru: { n: 'Brubank', c: '#5E35E8', g: 'b' }
+};
+const BANK_ORDER = ['mp', 'nacion', 'galicia', 'santander', 'nx', 'bru'], CVU_BANKS = ['mp', 'nx'];
+const hsh = s => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+const fake22 = s => { let x = hsh(s), o = ''; while (o.length < 22) { x = (x * 1103515245 + 12345) >>> 0; o += String(x).padStart(10, '0'); } return o.slice(0, 22); };
+const fakeCuit = s => { const h = hsh(s); return '20-' + (10000000 + h % 80000000) + '-' + (h % 10); };
+const mk = (n, a, bk, extra) => ({ n, a, bk, cuit: fakeCuit(a), accT: CVU_BANKS.includes(bk[0]) ? 'CVU' : 'CBU', accV: fake22(a), ...(extra || {}) });
+const SUG = [mk('Ferreyra Carla Sofía', 'carla.ferreyra.sol', ['nacion', 'galicia'], { sug: 1 })];
+const REC = [
+  mk(YO.nombre.split(' ').slice(-1) + ' ' + YO.nombre.split(' ').slice(0, 2).join(' '), YO.alias, ['santander', 'nacion', 'galicia', 'bru', 'nx'], { vos: 1 }),
+  mk('Núñez Lucas Matías', 'lucas.nunez.mp', ['mp']), mk('Benítez Sofía Belén', 'sofi.benitez.be', ['bru']),
+  mk('Ibarra Tomás Nicolás', 'tomas.ibarra.ci', ['nx']), mk('Quiroga Valentina Abril', 'vale.quiroga.ci', ['santander']),
+  mk('Sosa Martina Julieta', 'marti.sosa.and', ['nacion']),
+  mk('Ruarte Alejandro', 'mundo.feliz.sangu', ['galicia'], { cuit: '20-92791411-6', accV: '0070362630004026681736' })
+];
+const MERCH = ['Kiosco Escuela|kiosco.escuela.mp', 'Cooperadora Escuela|cooperadora.escuela', 'Edenor Luz|edenor.luz.mp', 'Metrogas|metrogas.mp', 'Cafetería Cole|cafeteria.cole.mp']
+  .map(s => { const [n, a] = s.split('|'); return mk(n, a, ['mp']); });
+
+/* ================= Estado y almacenamiento local ================= */
+const KEY = 'mp_sim_v3', mem = {};
+const store = {
+  get() { try { return localStorage.getItem(KEY); } catch (e) { return mem[KEY] || null; } },
+  set(v) { try { localStorage.setItem(KEY, v); } catch (e) { mem[KEY] = v; } },
+  del() { try { localStorage.removeItem(KEY); } catch (e) { delete mem[KEY]; } }
+};
+const rndHex = n => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
+const newOp = () => '19' + String(Math.floor(Math.random() * 1e10)).padStart(10, '0');
+const newCode = () => '1' + String(Math.floor(Math.random() * 1e12)).padStart(12, '0') + rndHex(5);
+const initialState = () => ({ balance: 50000, hidden: false, movs: [{ id: 1, type: 'in', title: 'Saldo inicial de práctica', sub: 'Mercado Pago', amount: 50000, ts: Date.now(), op: newOp() }] });
+let S; try { S = JSON.parse(store.get()) || initialState(); } catch (e) { S = initialState(); }
+S.contacts = S.contacts || [];
+S.custom = S.custom || {};
+const YO0 = { ...YO }; Object.assign(YO, S.me || {}); applyMe();
+
+/* ================= Utilidades ================= */
+const group = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const split = n => { const t = Math.round(Math.abs(n) * 100); return [group(Math.floor(t / 100)), String(t % 100).padStart(2, '0')]; };
+const money = n => { const [e, c] = split(n); return (n < 0 ? '-' : '') + '$ ' + e + ',' + c; };
+const sup = (n, cls) => { const [e, c] = split(n); return `$ ${e}` + (c === '00' ? '' : `<sup class="${cls || 'text-[.5em]'} align-super ml-0.5">${c}</sup>`); };
+const mAmt = n => { const [e, c] = split(n); return (n < 0 ? '-' : '') + '$ ' + e + (c === '00' ? '' : ',' + c); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const parseAmt = s => { const n = parseFloat(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : Math.round(n * 100) / 100; };
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const p2 = n => String(n).padStart(2, '0');
+const fFull = ts => { const d = new Date(ts); return `${p2(d.getDate())}/${MESES[d.getMonth()]}/${d.getFullYear()} a las ${p2(d.getHours())}:${p2(d.getMinutes())}.`; };
+const fDate = ts => new Date(ts).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' });
+const fTime = ts => new Date(ts).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' hs';
+const fShort = ts => new Date(ts).toLocaleDateString('es-AR', { day: '2-digit', month: 'short' });
+const $ = s => document.querySelector(s);
+const IC = {
+  eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
+  ingresar: '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M12 3v8M9 8l3 3 3-3"/><circle cx="12" cy="16" r="1.6"/>',
+  transferir: '<rect x="3" y="5" width="16" height="11" rx="2"/><circle cx="11" cy="10.5" r="2"/><path d="M17 20h5m-2-2l2 2-2 2"/>',
+  alias: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-2 5.4-2 6 0M14 10h4M14 14h4"/>',
+  pagar: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  bank: '<path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14v2M14 20h3M20 19v2"/>',
+  serv: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 6h4M12 11v5"/>',
+  mas: '<path d="M4 7h10M4 12h10M4 17h6M17 14v6M14 17h6"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  globe: '<circle cx="11" cy="12" r="8"/><path d="M3 12h16M11 4c3 3 3 13 0 16M11 4c-3 3-3 13 0 16M20 15v5"/>',
+  apps: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6M14 17h6"/>',
+  camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  userplus: '<circle cx="10" cy="9" r="3.5"/><path d="M4 20c0-4 12-4 12 0z"/><path d="M18 6v5M15.5 8.5h5"/>',
+  share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
+  dl: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', chev: '<path d="M9 5l7 7-7 7"/>'
+};
+const svg = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const ICON = { in: '⬇️', out: '⬆️', pay: '🧾', loan: '🏦' };
+const bInfo = k => typeof k === 'string' ? BANKS[k] : { n: k.n, img: k.img, c: `hsl(${hsh(k.n) % 360},55%,42%)`, g: esc(k.n.trim().slice(0, 2).toUpperCase()) };
+const rawName = k => typeof k === 'string' ? BANKS[k].n : k.n;
+const bname = k => esc(rawName(k));
+const badge = (k, s) => { const b = bInfo(k); if (b.img) return `<img src="${b.img}" alt="" class="rounded-full shrink-0 object-cover" style="width:${s}px;height:${s}px">`;
+  return `<span class="inline-flex items-center justify-center rounded-full font-bold shrink-0" style="width:${s}px;height:${s}px;background:${b.c};color:${b.dark ? '#333' : '#fff'};font-size:${Math.round(s * .5)}px">${b.g}</span>`; };
+const initials = n => n.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+let tt; function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hidden'), 2200); }
+
+/* ================= Navegación con slide ================= */
+const stack = [];
+const LOAD_MS = 700;
+function push(html, onReady, o) {
+  o = o || {}; const w = document.createElement('div'); w.className = 'pgw'; w.style.zIndex = 30 + stack.length;
+  const load = !o.noLoad;
+  w.innerHTML = `<div class="pg${o.instant ? ' instant' : ''}">${load ? `<div class="flex-1 flex items-center justify-center"><div class="spin"></div></div>${blob('bottom:110px')}` : html}</div>`;
+  document.body.appendChild(w); stack.push(w); const pg = w.firstChild;
+  if (load) setTimeout(() => { if (!w.isConnected) return; pg.innerHTML = html; onReady && onReady(pg); }, LOAD_MS); else onReady && onReady(pg);
+  return pg;
+}
+function pop() { const o = stack.pop(); if (!o) return; o.firstChild.classList.add('out'); setTimeout(() => o.remove(), 380); }
+function reset() { while (stack.length) stack.pop().remove(); }
+function closeAll() { const top = stack.pop(); stack.forEach(o => o.remove()); stack.length = 0; if (top) { top.firstChild.classList.add('out'); setTimeout(() => top.remove(), 380); } }
+const bar = (right, mid) => `<div class="flex items-center justify-between gap-3 px-4 pt-5"><button onclick="pop()" class="sq" aria-label="Volver">${svg('back')}</button>${mid || ''}<div class="flex gap-2.5">${right || ''}</div></div>`;
+const sqBtn = (ic, on) => `<button onclick="${on}" class="sq">${svg(ic)}</button>`;
+const ctaBtn = (label, on, style, extra) => `<button ${extra || ''} onclick="${on}" class="w-full h-12 rounded-2xl font-semibold text-base flex items-center justify-center gap-2 ${style || 'bg-[var(--ind)] text-white'}">${label}</button>`;
+const blob = pos => `<button onclick="toast('El asistente no está disponible en el simulador.')" class="blob absolute right-4 w-14 h-14 flex items-center justify-center text-white text-2xl" style="${pos}" aria-label="Asistente">✦</button>`;
+
+/* ================= Render home ================= */
+function paintHomeLogo() {
+  const hl = $('#homeLogo'); if (!hl) return; const C = S.custom || {};
+  if (C.home) { const g = homeGeo(), ar = C.homeAr || 1;
+    hl.className = 'relative shrink-0 h-12'; hl.style.width = g.h * ar + 'px';
+    hl.innerHTML = `<img src="${C.home}" alt="" class="absolute block" style="max-width:none;left:0;top:50%;height:${g.h}px;width:${g.h * ar}px;transform:translate(${g.dx}px,calc(-50% + ${g.dy}px))">`; }
+  else { hl.className = 'w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0'; hl.style.width = ''; hl.innerHTML = '<div class="w-10 h-7 rounded-[50%] bg-[#2D6FE8] flex items-center justify-center text-base">🤝</div>'; }
+}
+function render() {
+  $('#hola').textContent = 'Hola, ' + YO.corto; paintHomeLogo();
+  const [e, c] = split(S.balance);
+  $('#balance').innerHTML = S.hidden ? '$ ••••••' : `$ ${e}<sup class="text-lg font-semibold ml-0.5 align-super">${c}</sup>`;
+  $('#eye').innerHTML = svg(S.hidden ? 'eyeoff' : 'eye');
+  $('#actions').innerHTML = [['ingresar', 'Ingresar', 'ingresar'], ['transfer', 'Transferir', 'transferir'], ['alias', 'Tus alias', 'alias'], ['pay', 'Pagar', 'pagar']]
+    .map(a => `<button data-go="${a[0]}" class="shrink-0 w-[30%] min-w-[92px] h-[82px] rounded-3xl bg-[var(--soft)] text-[var(--ind)] flex flex-col items-center justify-center gap-1 font-medium text-[15px]">${svg(a[2])}${a[1]}</button>`).join('');
+  $('#tabbar').innerHTML = [['bank', 'Cuenta', 1, ''], ['card', 'Tarjetas', 0, 'toast'], ['qr', 'QR', 2, 'pay'], ['serv', 'Servicios', 0, 'pay'], ['mas', 'Más', 0, 'toast']].map(t =>
+    t[2] === 2 ? `<button data-go="pay" class="flex flex-col items-center -mt-8 gap-1"><span class="w-14 h-14 rounded-full bg-[var(--ind)] text-white flex items-center justify-center shadow-lg">${svg('qr')}</span>QR</button>`
+    : `<button ${t[3] === 'pay' ? 'data-go="pay"' : t[3] ? 'data-toast="Esta sección no está disponible en el simulador."' : ''} class="flex flex-col items-center gap-1 relative px-2 ${t[2] ? 'text-[var(--ind)]' : ''}">${t[2] ? '<span class="absolute -top-3 w-10 h-1 rounded-full bg-[var(--ind)]"></span>' : ''}${svg(t[0])}${t[1]}</button>`).join('');
+  $('#history').innerHTML = [...S.movs].sort((a, b) => b.ts - a.ts).map(m => `
+    <li><button data-mov="${m.id}" class="w-full flex items-center gap-3 py-3.5 text-left">
+      <span class="w-11 h-11 rounded-full bg-[var(--soft)] flex items-center justify-center text-lg">${ICON[m.type] || '💳'}</span>
+      <span class="flex-1 min-w-0"><span class="block text-[15px] font-medium truncate">${esc(m.title)}</span><span class="block text-xs text-gray-500 truncate">${esc(m.sub)}</span></span>
+      <span class="text-right"><span class="block text-[15px] font-semibold ${m.amount >= 0 ? 'text-green-700' : ''}">${m.amount >= 0 ? '+' : '-'} ${mAmt(Math.abs(m.amount))}</span><span class="block text-xs text-gray-500">${fShort(m.ts)}</span></span>
+    </button></li>`).join('');
+  store.set(JSON.stringify(S));
+}
+function addMov(m) { const mov = { id: Date.now(), ts: Date.now(), op: newOp(), code: newCode(), ...m }; S.balance = Math.round((S.balance + mov.amount) * 100) / 100; S.movs.push(mov); render(); return mov; }
+
+/* ================= TRANSFERIR / PAGAR ================= */
+let MODE = 'transfer', CUR = [];
+function openTransfer(mode) {
+  MODE = mode; const pay = mode === 'pay'; CUR = pay ? MERCH : [...SUG, ...(S.contacts || []), ...REC];
+  push(`${bar(`<span id="tIcons" class="flex gap-2.5">${sqBtn('cal', "toast('Transferencias programadas: no disponible en el simulador.')")}${sqBtn('globe', "toast('Transferencias al exterior: no disponible en el simulador.')")}<span class="relative">${sqBtn('apps', "toast('Más opciones: no disponible en el simulador.')")}<i class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--ind)]"></i></span></span>`)}
+    <h1 id="tTitle" class="px-4 mt-7 text-[28px] font-bold">${pay ? 'Pagar' : 'Transferir'}</h1>
+    <div class="mx-4 mt-5 h-[50px] border-2 border-[#8F95CF] focus-within:border-[var(--ind)] rounded-2xl px-4 flex items-center gap-2">
+      <input id="q" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Alias, CBU/CVU, celular o nombre" class="flex-1 min-w-0 bg-transparent text-base placeholder-[#6E7194]">
+      <button id="qBtn" aria-label="Cámara">${svg('camera')}</button></div>
+    <div id="tTabs" class="mx-4 mt-4 self-start inline-flex border border-[#CBD0E6] rounded-2xl p-1 text-[15px]"><span class="border-2 border-[var(--ind)] rounded-xl px-4 py-1.5 font-semibold">Pesos</span><button onclick="toast('En el simulador solo hay cuenta en pesos.')" class="px-4 py-1.5 text-[var(--mute)] font-medium">Dólares</button></div>
+    <div id="tList" class="px-4 pb-10 mt-3" onpointerdown="event.preventDefault()"></div>`, p => {
+    const q = p.querySelector('#q');
+    q.oninput = () => { renderList(); srch(); }; q.onfocus = srch; q.onblur = srch;
+    q.onkeydown = e => { if (e.key === 'Enter') pickAlias(); };
+    p.querySelector('#qBtn').onclick = () => { if (q.value) { q.value = ''; renderList(); srch(); q.focus(); } else toast('El escáner no está disponible en el simulador.'); };
+    renderList();
+  });
+}
+function srch() {
+  const q = $('#q'); if (!q) return; const on = document.activeElement === q || q.value.trim() !== '';
+  ['#tIcons', '#tTitle', '#tTabs'].forEach(s => $(s).style.display = on ? 'none' : '');
+  $('#qBtn').innerHTML = q.value ? svg('x') : svg('camera');
+  $('#tList').previousElementSibling.previousElementSibling.style.marginTop = on ? '12px' : '';
+}
+const row = (c, i, mode) => `<button onclick="pick(${i})" class="w-full flex items-center gap-3.5 py-3 text-left">
+  <span class="w-[52px] h-[52px] shrink-0 rounded-full border-2 border-[#D5D8EA] flex items-center justify-center text-xl font-semibold">${initials(c.n)}</span>
+  <span class="flex-1 min-w-0"><span class="block text-[17px] font-medium leading-tight">${esc(c.n)}</span>
+    ${mode === 's' ? `<span class="flex items-center gap-2 mt-1.5 text-[15px] text-[var(--mute)]">${badge(c.bk[0], 20)}Alias: ${esc(c.a)}</span>` : `<span class="flex gap-1.5 mt-1.5">${c.bk.map(k => badge(k, 20)).join('')}</span>`}</span>
+  ${c.vos ? '<span class="bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold rounded-full px-3 py-1">Vos</span>' : ''}<span class="text-[var(--ind)] text-xl px-1">⋮</span></button>`;
+function renderList() {
+  const q = $('#q').value.trim().toLowerCase(), L = $('#tList'), pay = MODE === 'pay';
+  if (!q) {
+    const sug = CUR.map((c, i) => [c, i]).filter(x => x[0].sug), rec = CUR.map((c, i) => [c, i]).filter(x => !x[0].sug);
+    L.innerHTML = (sug.length ? `<h2 class="text-xl font-bold mt-4 mb-1">Sugeridos</h2>${sug.map(x => row(x[0], x[1])).join('')}` : '') +
+      `<h2 class="text-xl font-bold mt-6 mb-1">${pay ? 'Comercios' : 'Recientes'}</h2>${rec.map(x => row(x[0], x[1])).join('')}`;
+  } else {
+    const hit = CUR.map((c, i) => [c, i]).filter(x => x[0].n.toLowerCase().includes(q) || x[0].a.includes(q));
+    L.innerHTML = `<button onclick="pickAlias()" class="w-full flex items-center gap-3.5 py-3 text-left border-b border-[#D5D8EA] pb-4">
+      <span class="w-[52px] h-[52px] shrink-0 rounded-full bg-[var(--soft)] text-[var(--ind)] flex items-center justify-center">${svg('userplus')}</span>
+      <span class="flex-1 min-w-0"><span class="block text-[15px] text-[var(--mute)]">${pay ? 'Pagar a:' : 'Transferir a:'}</span><span class="block text-[19px] font-semibold break-all">"${esc($('#q').value.trim())}"</span></span>
+      <span class="text-[var(--ind)]">${svg('chev')}</span></button>` +
+      (hit.length ? `<h2 class="text-xl font-bold mt-5 mb-1">${pay ? 'Comercios' : 'Recientes'}</h2>${hit.map(x => row(x[0], x[1], 's')).join('')}` : '');
+  }
+}
+function resolve(raw) {
+  const q = raw.trim().toLowerCase(), hit = [...CUR].find(c => c.a === q || c.accV === q); if (hit) return hit;
+  if (/^\d{22}$/.test(q)) return { n: 'CUENTA CVU ' + q.slice(-4), a: q, bk: ['mp'], cuit: fakeCuit(q), accT: 'CVU', accV: q, raw: 1 };
+  if (/^[a-z0-9.\-]{6,20}$/.test(q)) return mk(q.split(/[.\-]/).filter(Boolean).map(w => w.toUpperCase()).join(' '), q, ['mp']);
+  return null;
+}
+function pickAlias() {
+  const q = $('#q').value.trim(); if (!q) return toast('Escribí un alias, CBU/CVU o nombre.');
+  const q2 = q.toLowerCase(), byName = CUR.filter(c => c.n.toLowerCase().includes(q2) || c.a.includes(q2));
+  const c = resolve(q) || (byName.length === 1 ? byName[0] : null);
+  if (!c) return toast('Alias inválido: usá de 6 a 20 letras, números, puntos o guiones. Un CVU tiene 22 números.');
+  pick(c);
+}
+function pick(x) {
+  const c = typeof x === 'number' ? CUR[x] : x;
+  if (c.vos) return toast('No podés transferir a tu propia cuenta.');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const lbl = (k, v, big) => `<div class="mt-7"><p class="text-[15px]">${k}</p>${v}</div>`;
+  push(`${bar()}<h1 class="px-4 mt-7 text-[28px] font-bold">Confirmá la cuenta</h1>
+    <div class="px-4">${lbl('Alias ingresado', `<p class="text-[23px] font-semibold break-all">${esc(c.a)}</p>`)}
+    ${lbl('Nombre', `<p class="text-lg font-semibold">${esc(c.n.toUpperCase())}</p>`)}
+    ${lbl('CUIT/CUIL', `<p class="text-lg font-semibold">${c.cuit}</p>`)}
+    ${lbl('Moneda', '<p class="text-lg font-semibold">Pesos</p>')}
+    ${lbl('Entidad', `<p class="flex items-center gap-2 text-lg font-semibold mt-1">${badge(c.bk[0], 24)}${bname(c.bk[0])}</p>`)}</div>
+    ${blob('top:60%')}<div class="mt-auto p-4">${ctaBtn('Confirmar', 'amountPage()')}</div>`);
+  window.DEST = c;
+}
+function contactHead(c, motivo) {
+  return `<div class="flex items-start gap-3 px-4 mt-6"><span class="w-[48px] h-[48px] shrink-0 rounded-full border border-[#D5D8EA] flex items-center justify-center">${badge(c.bk[0], 30)}</span>
+    <div class="min-w-0"><p class="text-xl font-bold leading-tight">${esc(c.n.toUpperCase())}</p><p class="text-[15px] break-all">Alias: ${esc(c.a)}</p>
+    ${motivo ? `<button onclick="toast('El motivo queda en “Varios” en el simulador.')" class="text-[var(--ind)] font-semibold text-[15px] mt-0.5">Motivo: Varios →</button>` : ''}</div></div>`;
+}
+let AMT = 0;
+function amountPage() {
+  const c = DEST; AMT = 0;
+  push(`${bar()}<h1 class="px-4 mt-7 text-[28px] font-bold">Ingresá el monto</h1>${contactHead(c, 1)}
+    <div class="mt-auto px-4"><div class="flex items-center text-[56px] font-semibold text-[var(--mute)] leading-none"><span>$</span>
+      <input id="amt" inputmode="decimal" autocomplete="off" placeholder="0" class="ml-3 w-full bg-transparent border-0 caret-[var(--ind)] min-w-0" style="border:0"></div>
+      <p class="mt-2 text-[15px] text-[var(--mute)] flex items-center gap-2">Disponible: <b class="text-[var(--ink)]">${money(S.balance)}</b><span class="text-[var(--ind)]">${svg('eye', '!w-5 !h-5')}</span></p>
+      <p id="aerr" class="text-sm text-red-600 min-h-[1.25rem] mt-1"></p></div>
+    ${blob('top:48%')}
+    <div class="px-4 pt-6"><button onclick="setAmt(5000)" class="border border-[#8F95CF] rounded-xl px-4 py-2 font-semibold">$ 5.000</button></div>
+    <div class="p-4">${ctaBtn('Continuar', 'toSummary()', 'bg-[#D2D4E8] text-[#9A9DBC]', 'id="cont" disabled')}</div>`, p => {
+    const a = p.querySelector('#amt'); a.oninput = () => fmtAmt(a); setTimeout(() => a.focus(), 120);
+  });
+}
+function setAmt(n) { const a = $('#amt'); a.value = group(n); fmtAmt(a); }
+function fmtAmt(el) {
+  let v = el.value.replace(/[^\d,]/g, ''); const i = v.indexOf(',');
+  let ent = (i < 0 ? v : v.slice(0, i)).replace(/^0+(?=\d)/, ''), dec = i < 0 ? null : v.slice(i + 1).replace(/,/g, '').slice(0, 2);
+  el.value = group(ent) + (dec !== null ? ',' + dec : ''); AMT = parseAmt(el.value);
+  const bad = AMT > S.balance, ok = AMT > 0 && !bad, b = $('#cont');
+  $('#aerr').textContent = bad ? 'No tenés saldo suficiente. Ingresá dinero primero.' : '';
+  b.disabled = !ok; b.className = 'w-full h-12 rounded-2xl font-semibold text-base ' + (ok ? 'bg-[var(--ind)] text-white' : 'bg-[#D2D4E8] text-[#9A9DBC]');
+}
+function toSummary() {
+  const c = DEST, d = (e) => e, CC = S.custom || {}, CG = CC.card ? cardGeo() : null; const card = `
+    <div class="shrink-0 w-[84%] snap-center rounded-xl overflow-hidden shadow relative bg-gradient-to-br from-[#5BC3F0] to-[#14A0E3]" style="aspect-ratio:1/${CARD_H}">
+      <div class="absolute inset-0 overflow-hidden"><div class="absolute -left-10 top-14 w-44 h-44 rounded-full border-[14px] border-white/25 flex items-center justify-center text-7xl text-white/30 font-bold">$</div></div>
+      <div class="relative p-4 flex justify-between items-start">${CG ? '<div></div>' : '<div class="flex items-center gap-2"><span class="w-12 h-8 rounded-[50%] bg-white border-2 border-[#0B1F8E] flex items-center justify-center">🤝</span><span class="font-extrabold text-[#0B1F8E] leading-4 text-[17px]">mercado<br>pago</span></div>'}
+        <span class="text-white font-semibold text-[15px]">${money(S.balance)}</span></div>
+      <span class="absolute right-0 bottom-8 bg-[#F0F2F7] text-[#6E7194] text-xs rounded-l-full px-4 py-2 uppercase">Dinero disponible</span>
+      <div class="absolute bottom-0 inset-x-0 bg-[#009A4D] text-white text-sm text-center py-1">Sin comisión</div>${CG ? `<img src="${CC.card}" alt="" class="absolute block" style="max-width:none;left:${CG.x * 100}%;top:${CG.y / CARD_H * 100}%;width:${CG.w * 100}%">` : ''}</div>
+    <div class="shrink-0 w-[84%] snap-center rounded-xl border-2 border-dashed border-[#3B7BF0] flex items-center justify-center text-[#3B7BF0] font-semibold">+ Agregar tarjeta</div>`;
+  push(`${bar()}${contactHead(c)}<div class="flex-1 min-h-[120px]"></div>
+    <div class="bg-white rounded-b-3xl shadow-[0_6px_14px_rgba(0,0,0,.12)] px-4 pb-5"><hr class="border-[#D5D8EA]"><div class="flex justify-between items-baseline mt-5"><span class="text-xl font-semibold">Total</span><span class="text-2xl font-semibold">${mAmt(AMT)}</span></div></div>
+    <div class="flex gap-3 overflow-x-auto noscroll snap-x px-4 mt-6">${card}</div>
+    <div class="flex justify-center gap-2 mt-3"><i class="w-6 h-2.5 rounded-full bg-[var(--ink)]"></i>${'<i class="w-2.5 h-2.5 rounded-full bg-gray-400"></i>'.repeat(4)}</div>
+    ${blob('top:58%')}<div class="p-4 pt-5">${ctaBtn(MODE === 'pay' ? 'Pagar' : 'Transferir', 'doTransfer(this)')}</div>`);
+}
+function doTransfer(btn) {
+  if (btn.dataset.busy) return; btn.dataset.busy = 1;
+  const pay = MODE === 'pay', c = DEST, amt = AMT;
+  btn.classList.add('tbtn'); btn.innerHTML = `<i class="tfill"></i><span class="relative">${pay ? 'Pagando' : 'Transfiriendo'}</span>`;
+  setTimeout(() => {
+    const p = push(`<div class="flex-1 flex items-center justify-center"><div class="spin"></div></div>${blob('bottom:110px')}`, null, { noLoad: true, instant: true });
+    setTimeout(() => {
+      const m = addMov({ type: pay ? 'pay' : 'out', title: pay ? 'Pago a ' + c.n : 'Transferencia enviada', sub: pay ? 'Pago' : 'A ' + c.n, amount: -amt, to: c.a, toName: c.n, bank: c.bk[0], cuit: c.cuit, accT: c.accT, accV: c.accV });
+      p.innerHTML = `<div class="flex justify-end px-4 pt-5 fi">${sqBtn('x', 'closeAll()')}</div>
+        <div class="px-4 mt-16"><div class="tk"><svg class="ring" viewBox="0 0 70 70"><circle cx="35" cy="35" r="32" fill="none" stroke="#1F7A1F" stroke-width="4" stroke-linecap="round"/></svg><span class="disc"><svg viewBox="0 0 24 24"><path class="ck" d="M5.5 12.5l4.2 4.2L18.5 8"/></svg></span></div>
+          <h1 class="text-[28px] font-bold mt-5 fi">${pay ? 'Pagaste' : 'Transferiste'} ${sup(amt, 'text-[.55em]')}</h1>
+          <div class="fi"><div class="flex items-start gap-3.5 mt-7"><span class="w-[52px] h-[52px] shrink-0 rounded-full border-2 border-[#D5D8EA] flex items-center justify-center">${badge(c.bk[0], 30)}</span>
+            <div class="min-w-0"><p class="text-lg font-bold">${esc(c.n.toUpperCase())}</p><p class="text-[15px] break-all">Alias: ${esc(c.a)}</p><p class="text-[15px]">${bname(c.bk[0])}</p></div></div>
+          <div class="flex items-start gap-3.5 mt-6"><span class="w-[52px] h-[52px] shrink-0 rounded-full border-2 border-[#D5D8EA] flex items-center justify-center text-[var(--ind)]">${svg('apps')}</span>
+            <div><p class="text-lg font-semibold leading-snug">Categorizá esta ${pay ? 'operación' : 'transferencia'} para ordenar tus gastos.</p><button onclick="toast('Las categorías no están disponibles en el simulador.')" class="text-[var(--ind)] font-semibold mt-1">Elegir categoría →</button></div></div></div></div>
+        ${blob('top:62%')}<div class="mt-auto p-4 flex flex-col gap-3 fi">${ctaBtn(svg('share') + 'Compartir comprobante', `receiptPage(${m.id})`)}${ctaBtn(pay ? 'Hacer otro pago' : 'Hacer otra transferencia', 'again()', 'bg-[var(--soft)] text-[var(--ind)]')}</div>`;
+    }, 1300);
+  }, 1900);
+}
+function again() { reset(); openTransfer(MODE); }
+
+/* ================= Posición del logo (editable) =================
+   Todo en unidades del ancho del recuadro: x, y (esquina del logo), w (ancho del logo) y bh (alto del recuadro). */
+function defaultGeo(ar) { const w = Math.min(1, .38 * ar), hh = w / ar; return { x: 0, y: .02, w, bh: hh + .04 }; }
+function logoGeo(arOverride) { const C = S.custom || {}, ar = arOverride || C.logoAr || 2; return C.logoPos ? { ...C.logoPos } : defaultGeo(ar); }
+async function fixLogoAr() { const C = S.custom; if (C && C.logo && !C.logoAr) { const im = await loadImg(C.logo); if (im) { C.logoAr = im.width / im.height; render(); } } if (C && C.home && !C.homeAr) { const im = await loadImg(C.home); if (im) { C.homeAr = im.width / im.height; render(); } } if (C && C.card && !C.cardAr) { const im = await loadImg(C.card); if (im) { C.cardAr = im.width / im.height; render(); } } }
+async function logoEditor() {
+  const C = S.custom || {}; if (!C.logo) return;
+  if (!C.logoAr) { const im = await loadImg(C.logo); if (!im) return toast('No se pudo leer el logo.'); C.logoAr = im.width / im.height; }
+  const ar = C.logoAr; let G = logoGeo(ar);
+  const html = `<div class="p-4 pt-5 flex-1 flex flex-col">${head('Acomodar logo')}
+    <p class="text-sm text-gray-500 mb-3">Arrastrá el logo para moverlo. Lo que quede fuera del recuadro punteado no se verá en el comprobante.</p>
+    <div class="rounded-2xl border border-[#D5D8EA] p-4 bg-white">
+      <div id="lgBox" class="relative w-full overflow-hidden" style="outline:2px dashed #3640C8;touch-action:none;background:repeating-conic-gradient(#EEF0F7 0% 25%, #fff 0% 50%) 0 0/16px 16px"><img id="lgImg" src="${C.logo}" alt="" draggable="false" class="absolute select-none" style="max-width:none;cursor:grab;touch-action:none"></div>
+      <p class="text-[17px] font-bold mt-2.5">Comprobante de transferencia</p><p class="text-xs text-gray-500 mt-0.5">Así se ve la parte de arriba del comprobante</p>
+    </div>
+    <label class="block mt-5 text-sm font-medium">Tamaño del logo</label><input id="lgW" type="range" min="0.08" max="1.2" step="0.005" class="w-full">
+    <label class="block mt-3 text-sm font-medium">Alto del recuadro (espacio hasta el título)</label><input id="lgH" type="range" min="0.1" max="0.8" step="0.005" class="w-full">
+    <div class="flex gap-2 mt-4">
+      <button id="lgCx" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Centrar ↔</button>
+      <button id="lgCy" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Centrar ↕</button>
+      <button id="lgAuto" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Automático</button>
+    </div>
+    <div class="mt-auto pt-6">${ctaBtn('Guardar', '', '', 'id="lgSave"')}</div></div>`;
+  push(html, pg => {
+    const box = pg.querySelector('#lgBox'), im = pg.querySelector('#lgImg'), sw = pg.querySelector('#lgW'), sh = pg.querySelector('#lgH');
+    const clamp = () => { G.x = Math.min(.92, Math.max(.08 - G.w, G.x)); G.y = Math.min(G.bh - .04, Math.max(.04 - G.w / ar, G.y)); };
+    const paint = () => { box.style.aspectRatio = '1 / ' + G.bh; im.style.left = G.x * 100 + '%'; im.style.top = G.y / G.bh * 100 + '%'; im.style.width = G.w * 100 + '%'; sw.value = G.w; sh.value = G.bh; };
+    let d = null;
+    im.onpointerdown = e => { d = { px: e.clientX, py: e.clientY, x: G.x, y: G.y }; im.setPointerCapture(e.pointerId); im.style.cursor = 'grabbing'; e.preventDefault(); };
+    im.onpointermove = e => { if (!d) return; const bw = box.clientWidth || 1; G.x = d.x + (e.clientX - d.px) / bw; G.y = d.y + (e.clientY - d.py) / bw; clamp(); paint(); };
+    im.onpointerup = im.onpointercancel = () => { d = null; im.style.cursor = 'grab'; };
+    sw.oninput = () => { const cx = G.x + G.w / 2, cy = G.y + G.w / ar / 2; G.w = +sw.value; G.x = cx - G.w / 2; G.y = cy - G.w / ar / 2; clamp(); paint(); };
+    sh.oninput = () => { G.bh = +sh.value; clamp(); paint(); };
+    pg.querySelector('#lgCx').onclick = () => { G.x = (1 - G.w) / 2; paint(); };
+    pg.querySelector('#lgCy').onclick = () => { G.y = (G.bh - G.w / ar) / 2; paint(); };
+    pg.querySelector('#lgAuto').onclick = () => { G = defaultGeo(ar); paint(); };
+    pg.querySelector('#lgSave').onclick = () => { S.custom = S.custom || {}; S.custom.logoPos = { x: G.x, y: G.y, w: G.w, bh: G.bh }; S.custom.logoAr = ar; render(); renderCustom(); pop(); toast('Logo guardado.'); };
+    paint();
+  }, { noLoad: true });
+}
+
+/* ================= Logo de la pantalla principal (editable) =================
+   h = alto del logo en px; dx, dy = desplazamiento en px respecto de su lugar original. */
+function homeGeo() { const C = S.custom || {}; return C.homePos ? { ...C.homePos } : { h: 48, dx: 0, dy: 0 }; }
+async function homeEditor() {
+  const C = S.custom || {}; if (!C.home) return;
+  if (!C.homeAr) { const im = await loadImg(C.home); if (!im) return toast('No se pudo leer el logo.'); C.homeAr = im.width / im.height; }
+  const ar = C.homeAr; let G = homeGeo();
+  const html = `<div class="p-4 pt-5 flex-1 flex flex-col">${head('Acomodar logo de inicio')}
+    <p class="text-sm text-gray-500 mb-4">Arrastrá el logo para moverlo. El saludo se corre solo para dejarle lugar.</p>
+    <div class="rounded-2xl overflow-hidden border border-[#D5D8EA]" style="background:var(--yel)">
+      <div class="flex items-center justify-between px-4 pt-5 pb-5 gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="hdSlot" class="relative shrink-0 h-12"><img id="hdImg" src="${C.home}" alt="" draggable="false" class="absolute block select-none" style="max-width:none;left:0;top:50%;cursor:grab;touch-action:none;outline:2px dashed rgba(54,64,200,.7)"></div>
+          <span class="text-xl font-medium truncate">Hola, ${esc(YO.corto)}</span></div>
+        <div class="flex gap-3 shrink-0"><span class="w-12 h-12 rounded-2xl bg-[#FFF3A0]"></span><span class="w-12 h-12 rounded-2xl bg-[#FFF3A0]"></span></div></div></div>
+    <label class="block mt-6 text-sm font-medium">Tamaño del logo</label><input id="hdH" type="range" min="24" max="90" step="1" class="w-full">
+    <div class="flex gap-2 mt-4"><button id="hdAuto" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Automático</button></div>
+    <div class="mt-auto pt-6">${ctaBtn('Guardar', '', '', 'id="hdSave"')}</div></div>`;
+  push(html, pg => {
+    const slot = pg.querySelector('#hdSlot'), im = pg.querySelector('#hdImg'), sl = pg.querySelector('#hdH');
+    const clamp = () => { G.dx = Math.min(200, Math.max(-40, G.dx)); G.dy = Math.min(60, Math.max(-40, G.dy)); };
+    const paint = () => { slot.style.width = G.h * ar + 'px'; im.style.height = G.h + 'px'; im.style.width = G.h * ar + 'px'; im.style.transform = `translate(${G.dx}px,calc(-50% + ${G.dy}px))`; sl.value = G.h; };
+    let d = null;
+    im.onpointerdown = e => { d = { px: e.clientX, py: e.clientY, x: G.dx, y: G.dy }; im.setPointerCapture(e.pointerId); im.style.cursor = 'grabbing'; e.preventDefault(); };
+    im.onpointermove = e => { if (!d) return; G.dx = d.x + e.clientX - d.px; G.dy = d.y + e.clientY - d.py; clamp(); paint(); };
+    im.onpointerup = im.onpointercancel = () => { d = null; im.style.cursor = 'grab'; };
+    sl.oninput = () => { G.h = +sl.value; paint(); };
+    pg.querySelector('#hdAuto').onclick = () => { G = { h: 48, dx: 0, dy: 0 }; paint(); };
+    pg.querySelector('#hdSave').onclick = () => { S.custom = S.custom || {}; S.custom.homePos = { h: G.h, dx: G.dx, dy: G.dy }; S.custom.homeAr = ar; render(); renderCustom(); pop(); toast('Logo guardado.'); };
+    paint();
+  }, { noLoad: true });
+}
+
+/* ================= Ícono de la tarjeta azul (editable) =================
+   Unidades: ancho de la tarjeta. CARD_H = alto de la tarjeta en esas mismas unidades. */
+const CARD_H = .565;
+function defaultCardGeo(ar) { const hh = .2; return { x: .05, y: .05, w: Math.min(.5, hh * ar) }; }
+function cardGeo(arOverride) { const C = S.custom || {}, ar = arOverride || C.cardAr || 1; return C.cardPos ? { ...C.cardPos } : defaultCardGeo(ar); }
+async function cardEditor() {
+  const C = S.custom || {}; if (!C.card) return;
+  if (!C.cardAr) { const im = await loadImg(C.card); if (!im) return toast('No se pudo leer la imagen.'); C.cardAr = im.width / im.height; }
+  const ar = C.cardAr; let G = cardGeo(ar);
+  const html = `<div class="p-4 pt-5 flex-1 flex flex-col">${head('Acomodar ícono de la tarjeta')}
+    <p class="text-sm text-gray-500 mb-4">Arrastrá el ícono para moverlo dentro de la tarjeta. Lo que quede afuera de la tarjeta no se verá.</p>
+    <div id="cdBox" class="relative mx-auto rounded-xl overflow-hidden shadow bg-gradient-to-br from-[#5BC3F0] to-[#14A0E3]" style="width:84%;aspect-ratio:1/${CARD_H};touch-action:none">
+      <div class="absolute inset-0 overflow-hidden"><div class="absolute -left-10 top-14 w-44 h-44 rounded-full border-[14px] border-white/25 flex items-center justify-center text-7xl text-white/30 font-bold">$</div></div>
+      <span class="absolute right-4 top-4 text-white font-semibold text-[15px]">${money(S.balance)}</span>
+      <span class="absolute right-0 bottom-8 bg-[#F0F2F7] text-[#6E7194] text-xs rounded-l-full px-4 py-2 uppercase">Dinero disponible</span>
+      <div class="absolute bottom-0 inset-x-0 bg-[#009A4D] text-white text-sm text-center py-1">Sin comisión</div>
+      <img id="cdImg" src="${C.card}" alt="" draggable="false" class="absolute select-none" style="max-width:none;cursor:grab;touch-action:none;outline:2px dashed rgba(255,255,255,.9)"></div>
+    <label class="block mt-6 text-sm font-medium">Tamaño del ícono</label><input id="cdW" type="range" min="0.05" max="0.9" step="0.005" class="w-full">
+    <div class="flex gap-2 mt-4">
+      <button id="cdCx" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Centrar ↔</button>
+      <button id="cdCy" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Centrar ↕</button>
+      <button id="cdAuto" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Automático</button>
+    </div>
+    <div class="mt-auto pt-6">${ctaBtn('Guardar', '', '', 'id="cdSave"')}</div></div>`;
+  push(html, pg => {
+    const box = pg.querySelector('#cdBox'), im = pg.querySelector('#cdImg'), sw = pg.querySelector('#cdW');
+    const clamp = () => { G.x = Math.min(.92, Math.max(.08 - G.w, G.x)); G.y = Math.min(CARD_H - .04, Math.max(.04 - G.w / ar, G.y)); };
+    const paint = () => { im.style.left = G.x * 100 + '%'; im.style.top = G.y / CARD_H * 100 + '%'; im.style.width = G.w * 100 + '%'; sw.value = G.w; };
+    let d = null;
+    im.onpointerdown = e => { d = { px: e.clientX, py: e.clientY, x: G.x, y: G.y }; im.setPointerCapture(e.pointerId); im.style.cursor = 'grabbing'; e.preventDefault(); };
+    im.onpointermove = e => { if (!d) return; const bw = box.clientWidth || 1; G.x = d.x + (e.clientX - d.px) / bw; G.y = d.y + (e.clientY - d.py) / bw; clamp(); paint(); };
+    im.onpointerup = im.onpointercancel = () => { d = null; im.style.cursor = 'grab'; };
+    sw.oninput = () => { const cx = G.x + G.w / 2, cy = G.y + G.w / ar / 2; G.w = +sw.value; G.x = cx - G.w / 2; G.y = cy - G.w / ar / 2; clamp(); paint(); };
+    pg.querySelector('#cdCx').onclick = () => { G.x = (1 - G.w) / 2; paint(); };
+    pg.querySelector('#cdCy').onclick = () => { G.y = (CARD_H - G.w / ar) / 2; paint(); };
+    pg.querySelector('#cdAuto').onclick = () => { G = defaultCardGeo(ar); paint(); };
+    pg.querySelector('#cdSave').onclick = () => { S.custom = S.custom || {}; S.custom.cardPos = { x: G.x, y: G.y, w: G.w }; S.custom.cardAr = ar; render(); renderCustom(); pop(); toast('Ícono guardado.'); };
+    paint();
+  }, { noLoad: true });
+}
+
+/* ================= Imagen del espacio en blanco del comprobante =================
+   Se carga desde los ajustes secretos (S.custom.attach). Sin imagen, queda solo el espacio vacío. */
+const attHtml = () => { const a = S.custom && S.custom.attach; return a ? `<div class="mt-7"><img src="${a}" alt="" class="block w-full rounded-xl"></div>` : '<div class="mt-7 min-h-[25px]"></div>'; };
+
+/* ================= Comprobante estilo Mercado Pago ================= */
+function receiptPage(id) {
+  const m = S.movs.find(x => x.id === id); if (!m) return;
+  if (!m.toName) return oldReceipt(m);
+  const kind = m.type === 'pay' ? 'pago' : 'transferencia';
+  const logo = LOGO_DEF;
+  const CU = S.custom || {}, LSRC = CU.logo || LOGO_ARCHIVO, G = CU.logo ? logoGeo() : null,
+    logoHtml = G ? `<div class="relative w-full overflow-hidden" style="aspect-ratio:1/${G.bh.toFixed(4)}"><img src="${CU.logo}" alt="" class="absolute block" style="max-width:none;left:${G.x * 100}%;top:${G.y / G.bh * 100}%;width:${G.w * 100}%"></div>` : LSRC ? `<img src="${LSRC}" alt="" onerror="this.outerHTML=LOGO_DEF" class="block max-h-[150px] max-w-full w-auto object-contain">` : logo;
+  const line = '<hr class="border-[#D5D8EA] my-5">';
+  const party = (b, n, ent, a, cuit, last) => `<div class="flex gap-3"><div class="flex flex-col items-center">${badge(b, 22)}${last ? '' : '<i class="flex-1 w-px bg-[#C9CCE0] mt-1"></i>'}</div>
+    <div class="${last ? '' : 'pb-6'} min-w-0"><p class="rn font-bold leading-tight">${esc(n)}</p><p class="rf text-[var(--mute)] mt-1">${ent}</p><p class="rf text-[var(--mute)]">${a}</p><p class="rf text-[var(--mute)]">CUIT/CUIL: ${cuit}</p></div></div>`;
+  const mago = `<div class="relative mt-7 h-[150px] rounded-[28px] bg-[#EEF0F5] overflow-hidden">
+    <div class="p-5 w-[56%]"><p class="text-[13px]">Mago, tu asistente</p><p class="text-[16px] font-bold leading-[1.25] mt-3">Hacé pagos y transferencias por mensaje o audio</p></div>
+    <div class="absolute right-0 top-4 w-[42%] h-full rounded-tl-[22px] border-[3px] border-b-0 border-r-0 border-[#1B1B1F] bg-white overflow-hidden">
+      <div class="mx-2 mt-3 bg-[#F0F2F7] rounded-xl px-2 py-1.5 flex items-center gap-1 text-[9px]"><b>▶</b><span class="tracking-[-1px] text-[#555]">▮▯▮▮▯▮▯▮▮▯▮</span></div>
+      <div class="mx-2 mt-1.5 bg-[#F0F2F7] rounded-xl px-2 py-1.5 text-[9px] leading-tight">Transferí $ 3.00<br>para Alejandro 💸</div></div>
+    <div class="absolute left-[46%] bottom-4 bg-white rounded-xl shadow-md px-3 py-2 flex items-center gap-2 text-[13px] font-semibold"><span class="w-6 h-6 rounded-full bg-[#1F7A1F] text-white flex items-center justify-center text-xs">✓</span>Enviado!</div>
+    <i class="absolute -right-5 bottom-3 w-10 h-10 rounded-full bg-[#FFE600]"></i></div>`;
+  const magoHtml = CU.ad ? `<img src="${CU.ad}" alt="" class="block w-full rounded-[28px] mt-7">` : mago;
+  push(`${bar(sqBtn('share', `shareReceipt(${m.id},'share')`) + sqBtn('dl', `shareReceipt(${m.id},'dl')`), '<span class="flex-1 font-semibold text-base truncate">Comprobante de…</span>')}
+    <div class="relative overflow-hidden px-4 pt-6 pb-10" style="flex:1 0 auto">
+      <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none"><span class="text-[110px] font-black text-[#EEF3FD] -rotate-45 whitespace-nowrap leading-none">MERCADO PAGO</span></div>
+      <div class="relative">${logoHtml}<h1 class="text-[24px] font-bold ${LSRC ? 'mt-2' : 'mt-6'}">Comprobante de ${kind}</h1><p class="text-[15px] text-[var(--mute)] mt-1">${fFull(m.ts)}</p>${line}
+      <p class="text-[40px] font-bold mt-6 leading-none">${sup(-m.amount, 'text-[.45em]')}</p><p class="text-[15px] text-[var(--mute)] mt-2">Motivo: Varios</p>${line}
+      <p class="text-[15px] text-[var(--mute)] mb-2">Origen y destino</p>
+      ${party(myBk(), YO.nombre, 'Mercado Pago', 'CVU: ' + YO.cvu, YO.cuit)}
+      ${party(m.bank, m.toName, bname(m.bank), m.accT + ': ' + m.accV, m.cuit, 1)}${line}
+      <p class="text-[var(--mute)] text-[15px]">N.º de operación de Mercado Pago</p><p class="rb font-bold">${m.op}</p>
+      <p class="text-[var(--mute)] text-[15px] mt-6">Código de identificación</p><p class="rb font-bold">${m.code}</p>${line}
+      ${magoHtml}
+      ${attHtml()}
+      <p class="text-[11px] text-gray-400 text-center mt-6">Comprobante ficticio con fines educativos. No tiene validez legal.</p></div></div>`);
+}
+
+/* ---- Comprobante como imagen JPG (compartir / descargar) ---- */
+const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+async function drawBadge(x, k, cx, cy, r) {
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.closePath(); x.clip();
+  if (typeof k === 'object' && k.img) { const im = await loadImg(k.img); if (im) x.drawImage(im, cx - r, cy - r, 2 * r, 2 * r); x.restore(); return; }
+  const b = bInfo(k); x.fillStyle = b.c; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (typeof k === 'string' && b.g.startsWith('<svg')) { x.fillStyle = '#fff'; x.translate(cx - r * .62, cy - r * .62); x.scale(r * 1.24 / 24, r * 1.24 / 24); x.fill(new Path2D('M12 2c.6 3.6 5 5.6 5 10.6a5 5 0 01-10 0c0-1.8.8-3 1.8-3.8.1 1.6.9 2.6 2 2.8C11.3 8.6 10.6 5.4 12 2z')); }
+  else { const g = typeof k === 'object' ? k.n.trim().slice(0, 2).toUpperCase() : b.g; x.fillStyle = b.dark ? '#333' : '#fff'; x.font = `700 ${Math.round(r * (g.length > 1 ? .9 : 1.1))}px system-ui, sans-serif`; x.fillText(g, cx, cy + 2); }
+  x.restore();
+}
+async function receiptCanvas(m) {
+  const W = 1080, P = 72, LSRC = (S.custom && S.custom.logo) || LOGO_ARCHIVO, LG = LSRC ? await loadImg(LSRC) : null;
+  const ATT = S.custom && S.custom.attach ? await loadImg(S.custom.attach) : null, AIH = ATT ? Math.round(ATT.height * (W - 2 * P) / ATT.width) : 0, AH = ATT ? AIH + 90 : 43;
+  const lar = LG ? LG.width / LG.height : 1, lg = LG ? logoGeo(lar) : null, BW = W - 2 * P, BHc = lg ? Math.round(lg.bh * BW) : 124, DY = LG ? P + BHc + 80 - 290 : 0, H = 1900 + DY + AH, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  const F = (w, z) => `${w} ${z}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const T = (t, px, py, w, z, col, al) => { x.font = F(w, z); x.fillStyle = col; x.textAlign = al || 'left'; x.textBaseline = 'alphabetic'; x.fillText(t, px, py); };
+  const fit = (t, w, z, maxW) => { while (z > 24) { x.font = F(w, z); if (x.measureText(t).width <= maxW) break; z -= 2; } return z; };
+  const hr = yy => { x.fillStyle = '#D5D8EA'; x.fillRect(P, yy, W - 2 * P, 3); };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  x.save(); x.translate(W / 2, H / 2); x.rotate(-Math.PI / 4); x.font = F('900', 270); x.fillStyle = '#E3EAFA'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SIMULACIÓN', 0, 0); x.restore();
+  if (LG) { x.save(); x.beginPath(); x.rect(P, P, BW, BHc); x.clip(); x.drawImage(LG, P + lg.x * BW, P + lg.y * BW, lg.w * BW, lg.w * BW / lar); x.restore(); }
+  else {
+    x.beginPath(); x.ellipse(P + 100, P + 62, 100, 62, 0, 0, 6.2832); x.fillStyle = '#1F6BE0'; x.fill(); x.lineWidth = 9; x.strokeStyle = '#0B1F8E'; x.stroke();
+    x.font = F('400', 76); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('🤝', P + 100, P + 66);
+    T('mercado', P + 235, P + 58, '800', 74, '#0B1F8E'); T('pago', P + 235, P + 128, '800', 74, '#0B1F8E');
+  }
+  const kind = m.type === 'pay' ? 'pago' : 'transferencia';
+  x.translate(0, DY);
+  T('Comprobante de ' + kind, P, 290, '700', 58, '#212235'); T(fFull(m.ts), P, 356, '400', 44, '#5E6085'); hr(410);
+  const [e, c] = split(-m.amount); x.font = F('700', 130); const base = '$ ' + e; T(base, P, 565, '700', 130, '#212235');
+  if (c !== '00') { const wd = x.measureText(base).width; T(c, P + wd + 10, 520, '700', 62, '#212235'); }
+  T('Motivo: Varios', P, 640, '400', 44, '#5E6085'); hr(700);
+  T('Origen y destino', P, 785, '400', 44, '#5E6085');
+  const tx = P + 112, mw = W - P - tx;
+  const party = async (by, k, name, ent, acc, cuit, last) => {
+    await drawBadge(x, k, P + 34, by + 34, 34);
+    if (!last) { x.fillStyle = '#C9CCE0'; x.fillRect(P + 32, by + 76, 4, 185); }
+    T(name, tx, by + 40, '700', fit(name, '700', 52, mw), '#212235');
+    T(ent, tx, by + 100, '400', fit(ent, '400', 44, mw), '#5E6085'); T(acc, tx, by + 155, '400', fit(acc, '400', 44, mw), '#5E6085'); T('CUIT/CUIL: ' + cuit, tx, by + 210, '400', 44, '#5E6085');
+  };
+  await party(815, myBk(), YO.nombre, 'Mercado Pago', 'CVU: ' + YO.cvu, YO.cuit);
+  await party(1075, m.bank, m.toName, rawName(m.bank), m.accT + ': ' + m.accV, m.cuit, 1);
+  hr(1340);
+  T('N.º de operación de Mercado Pago', P, 1425, '400', 44, '#5E6085'); T(m.op, P, 1500, '700', 66, '#212235');
+  T('Código de identificación', P, 1610, '400', 44, '#5E6085'); T(m.code, P, 1685, '700', 66, '#212235'); hr(1740);
+  if (ATT) x.drawImage(ATT, P, 1780, W - 2 * P, AIH);
+  T('Comprobante ficticio con fines educativos.', W / 2, 1810 + AH, '400', 32, '#9A9DB5', 'center'); T('No tiene validez legal.', W / 2, 1852 + AH, '400', 32, '#9A9DB5', 'center');
+  return cv;
+}
+function dlBlob(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+async function shareReceipt(id, mode) {
+  const m = S.movs.find(x => x.id === id); if (!m) return; toast('Generando imagen…');
+  try {
+    const cv = await receiptCanvas(m), blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92)), name = `comprobante-${m.op}.jpg`;
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (mode === 'share' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Comprobante de transferencia' }); } catch (e) { /* cancelado */ } }
+    else { dlBlob(blob, name); toast(mode === 'share' ? 'Tu dispositivo no permite compartir: se descargó la imagen.' : 'Comprobante descargado (JPG).'); }
+  } catch (e) { toast('No se pudo generar la imagen.'); }
+}
+
+/* ================= Ingresar dinero, crédito, alias (también con slide) ================= */
+const head = t => `<div class="flex items-center gap-3 mb-5"><button onclick="pop()" class="sq" aria-label="Volver">${svg('back')}</button><h3 class="text-xl font-semibold">${t}</h3></div>`;
+const open = (html, ready) => push(`<div class="p-4 pt-5 flex-1 flex flex-col">${html}</div>`, ready);
+const field = (id, label, ph, extra) => `<label class="block mb-3"><span class="text-sm text-gray-600">${label}</span><input id="${id}" placeholder="${ph}" ${extra || ''} class="mt-1 w-full border-2 border-[#CBD0E6] rounded-2xl px-4 py-3 text-base"></label>`;
+const err = (msg, id) => { const e = $('#' + (id || 'err')); if (e) e.textContent = msg; };
+const errBox = '<p id="err" class="text-sm text-red-600 mb-3 min-h-[1.25rem]"></p>', errBox2 = '<p id="err2" class="text-sm text-red-600 mb-3 min-h-[1.25rem]"></p>';
+const optBtn = (ic, t, s, on) => `<button onclick="${on}" class="w-full flex items-center gap-3 p-4 border border-[#CBD0E6] rounded-2xl mb-3 text-left"><span class="text-2xl">${ic}</span><span><b class="block">${t}</b><span class="text-sm text-gray-500">${s}</span></span></button>`;
+function menuIngresar() { open(head('Ingresar dinero') + `<p class="text-sm text-gray-500 mb-4">Elegí cómo querés sumar dinero a tu cuenta de práctica.</p>` +
+  optBtn('🏧', 'Transferencia recibida', 'Simulá que alguien te transfiere dinero', 'formRecibir()') + optBtn('🏦', 'Pedir un préstamo', 'Mercado Crédito de práctica, hasta ' + money(LIMITE_CREDITO), 'formPrestamo()')); }
+function formRecibir() { open(head('Transferencia recibida') + field('who', 'Quién te transfiere', 'Ej: Mamá', 'value="Mamá"') + field('amt', 'Monto (ARS)', '0,00', 'inputmode="decimal"') + errBox + `<div class="mt-auto">${ctaBtn('Simular ingreso', 'doRecibir()')}</div>`); }
+function doRecibir() {
+  const who = $('#who').value.trim() || 'Remitente', amt = parseAmt($('#amt').value);
+  if (amt <= 0) return err('Ingresá un monto mayor a $ 0.'); if (amt > 10000000) return err('El monto máximo del simulador es $ 10.000.000.');
+  const m = addMov({ type: 'in', title: 'Transferencia recibida', sub: 'De ' + who, amount: amt, from: who });
+  doneScreen('¡Dinero recibido!', `Te acreditaron ${money(amt)} de ${esc(who)}.`, m.id);
+}
+function calcLoan(p, n) { const i = Math.pow(1 + TEA, 1 / 12) - 1, cuota = p * i / (1 - Math.pow(1 + i, -n)); return { cuota, total: cuota * n }; }
+function formPrestamo() {
+  open(head('Mercado Crédito') + field('amt', `Monto que querés pedir (hasta ${money(LIMITE_CREDITO)})`, '0,00', 'inputmode="decimal" oninput="previewLoan()"') +
+    `<label class="block mb-3"><span class="text-sm text-gray-600">Cuotas mensuales</span><select id="n" onchange="previewLoan()" class="mt-1 w-full border-2 border-[#CBD0E6] rounded-2xl px-4 py-3 bg-white"><option value="3">3 cuotas</option><option value="6" selected>6 cuotas</option></select></label>
+    <div id="prev" class="bg-gray-50 rounded-xl p-4 text-sm mb-3 text-gray-500">Ingresá un monto para ver tus cuotas.</div>` + errBox +
+    `<p class="text-xs text-gray-400 mb-3">Tasa ficticia de práctica: TEA ${TEA * 100}%. En la vida real, mirá siempre el costo total antes de pedir un préstamo.</p><div class="mt-auto">${ctaBtn('Solicitar préstamo', 'doPrestamo()')}</div>`);
+}
+function previewLoan() {
+  const p = parseAmt($('#amt').value), n = +$('#n').value; if (p <= 0) { $('#prev').textContent = 'Ingresá un monto para ver tus cuotas.'; return; }
+  const { cuota, total } = calcLoan(p, n);
+  $('#prev').innerHTML = `<div class="flex justify-between"><span>Cuota mensual</span><b class="text-gray-900">${money(cuota)}</b></div><div class="flex justify-between mt-1"><span>Total a devolver</span><b class="text-gray-900">${money(total)}</b></div><div class="flex justify-between mt-1"><span>Intereses</span><b class="text-red-600">${money(total - p)}</b></div>`;
+}
+function doPrestamo() {
+  const p = parseAmt($('#amt').value), n = +$('#n').value;
+  if (p < 1000) return err('El monto mínimo es $ 1.000.'); if (p > LIMITE_CREDITO) return err('Tu límite de crédito es ' + money(LIMITE_CREDITO) + '.');
+  const { cuota, total } = calcLoan(p, n);
+  const m = addMov({ type: 'loan', title: 'Préstamo acreditado', sub: `${n} cuotas de ${money(cuota)}`, amount: p, loan: { n, cuota, total } });
+  doneScreen('¡Préstamo acreditado!', `Recibiste ${money(p)}. Vas a devolver ${money(total)} en ${n} cuotas de ${money(cuota)}.`, m.id);
+}
+function showAlias() {
+  const r = (k, v) => `<div class="bg-[#F5F6FA] rounded-2xl p-4 mb-3 flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-xs text-gray-500">${k}</p><p class="font-medium break-all">${v}</p></div><button onclick="copyTxt('${v}')" class="text-[var(--ind)] font-semibold text-sm">Copiar</button></div>`;
+  open(head('Tus alias') + `<p class="text-sm text-gray-500 mb-4">Compartí estos datos ficticios para practicar que te transfieran.</p>` + r('Alias', YO.alias) + r('CVU', YO.cvu) + `<div class="mt-auto">${ctaBtn('Listo', 'closeAll()')}</div>`);
+}
+function copyTxt(t) { try { navigator.clipboard.writeText(t); } catch (e) {} toast('Copiado: ' + t); }
+function doneScreen(title, text, id) {
+  reset(); open(`<div class="text-center py-8"><div class="w-16 h-16 rounded-full bg-green-100 text-green-700 flex items-center justify-center text-3xl mx-auto mb-3">✓</div><h3 class="text-xl font-semibold">${title}</h3><p class="text-sm text-gray-600 mt-2">${text}</p></div>
+    <div class="mt-auto flex flex-col gap-2">${ctaBtn('Ver comprobante', `oldReceipt(S.movs.find(x=>x.id===${id}))`)}${ctaBtn('Volver al inicio', 'closeAll()', 'text-[var(--ind)]')}</div>`);
+}
+function oldReceipt(m) {
+  const r = (k, v) => `<div class="flex justify-between gap-4 py-2 border-b border-gray-100 text-sm"><span class="text-gray-500">${k}</span><span class="font-medium text-right break-all">${v}</span></div>`;
+  const kind = { in: 'Ingreso de dinero', out: 'Transferencia', pay: 'Pago', loan: 'Préstamo' }[m.type];
+  open(head('Comprobante') + `<div class="text-center mb-3"><p class="text-sm text-gray-500">${kind}</p><p class="text-3xl font-semibold ${m.amount >= 0 ? 'text-green-700' : ''}">${m.amount >= 0 ? '+' : '-'} ${mAmt(Math.abs(m.amount))}</p></div>` +
+    r('Concepto', esc(m.title)) + r('Fecha', fDate(m.ts)) + r('Hora', fTime(m.ts)) + (m.from ? r('Origen', esc(m.from)) : '') +
+    (m.loan ? r('Cuotas', `${m.loan.n} de ${money(m.loan.cuota)}`) + r('Total a devolver', money(m.loan.total)) : '') +
+    r('Estado', '<span class="text-green-700">Aprobada</span>') + r('N.º de operación', m.op) +
+    attHtml() + `<p class="text-[11px] text-gray-400 text-center mt-3 mb-4">Comprobante ficticio con fines educativos. No tiene validez legal.</p><div class="mt-auto">${ctaBtn('Cerrar', 'closeAll()')}</div>`);
+}
+
+/* ================= Función secreta: mi cuenta y contactos ficticios ================= */
+let C_IMG = null;
+const fmtCuit = d => `${d.slice(0, 2)}-${d.slice(2, 10)}-${d[10]}`;
+function vosName(n) { const w = n.trim().split(/\s+/); return w.length > 1 ? [w[w.length - 1], ...w.slice(0, -1)].join(' ') : w[0]; }
+function applyMe() { REC[0].n = vosName(YO.nombre); REC[0].a = YO.alias; }
+function updBankPrev() { const b = $('#c_badge'); if (b) b.innerHTML = badge({ n: ($('#c_bank').value.trim() || 'Banco'), img: C_IMG }, 44); }
+function pickBankImg(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onload = () => { const z = 96, k = Math.min(im.width, im.height), cv = document.createElement('canvas'); cv.width = cv.height = z;
+    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, z, z); x.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, z, z); C_IMG = cv.toDataURL('image/png'); updBankPrev(); inp.value = ''; }; im.src = r.result; };
+  r.readAsDataURL(f);
+}
+function myBk() { return S.custom && S.custom.bank ? { n: 'Mercado Pago', img: S.custom.bank } : 'mp'; }
+const IMG_OPT = { home: { w: 600, h: 300, t: 'image/png' }, attach: { w: 1000, h: 1600, t: 'image/jpeg' }, logo: { w: 1200, h: 400, t: 'image/png' }, card: { w: 800, h: 400, t: 'image/png' }, ad: { w: 1000, h: 800, t: 'image/jpeg' }, bank: { sq: 96, t: 'image/png' } };
+function pickImg(inp, key) {
+  const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onerror = () => toast('No se pudo leer esa imagen.');
+    im.onload = () => { const o = IMG_OPT[key], cv = document.createElement('canvas'), x = cv.getContext('2d');
+      if (o.sq) { const k = Math.min(im.width, im.height); cv.width = cv.height = o.sq; x.fillStyle = '#fff'; x.fillRect(0, 0, o.sq, o.sq); x.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, o.sq, o.sq); }
+      else { const sc = Math.min(1, o.w / im.width, o.h / im.height); cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc); if (o.t === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); } x.drawImage(im, 0, 0, cv.width, cv.height); }
+      let out = cv;
+      if (key === 'logo' || key === 'card' || key === 'home') { try { const w = cv.width, h = cv.height, d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (j * w + i) * 4; if (d[q + 3] > 16 && !(d[q] > 245 && d[q + 1] > 245 && d[q + 2] > 245)) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
+        if (x1 >= 0 && (x0 > 0 || y0 > 0 || x1 < w - 1 || y1 < h - 1)) { const cw = x1 - x0 + 1, ch = y1 - y0 + 1, c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; c2.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, cw, ch); out = c2; } } catch (e) { /* sin recorte */ } }
+      S.custom = S.custom || {}; S.custom[key] = out.toDataURL(o.t, .88); if (key === 'logo') { S.custom.logoAr = out.width / out.height; delete S.custom.logoPos; } if (key === 'card') { S.custom.cardAr = out.width / out.height; delete S.custom.cardPos; } if (key === 'home') { S.custom.homeAr = out.width / out.height; delete S.custom.homePos; }
+      render(); renderCustom(); toast('Imagen guardada.'); if (key === 'logo') logoEditor(); if (key === 'card') cardEditor(); if (key === 'home') homeEditor(); };
+    im.src = r.result; };
+  r.readAsDataURL(f);
+}
+function clearImg(key) { if (S.custom) { delete S.custom[key]; if (key === 'logo') { delete S.custom.logoPos; delete S.custom.logoAr; } if (key === 'card') { delete S.custom.cardPos; delete S.custom.cardAr; } if (key === 'home') { delete S.custom.homePos; delete S.custom.homeAr; } } render(); renderCustom(); }
+function renderCustom() {
+  const L = $('#custom'); if (!L) return; const C = S.custom || {}, none = '<span class="text-xs text-gray-400">Predeterminado</span>';
+  const blk = (key, title, desc, prev, extra) => `<div class="mb-5"><p class="font-medium text-[15px]">${title}</p><p class="text-xs text-gray-500 mb-2">${desc}</p>
+    <div class="flex items-center gap-3"><div class="flex-1 min-w-0 min-h-[60px] rounded-xl bg-[#F5F6FA] flex items-center justify-center p-2 overflow-hidden">${prev}</div>
+    <div class="flex flex-col gap-1.5 shrink-0 items-stretch">${extra || ''}<label class="text-center border-2 border-dashed border-[#CBD0E6] rounded-xl px-4 py-2 text-[var(--ind)] text-sm font-semibold cursor-pointer">${C[key] ? 'Cambiar' : 'Subir'}<input type="file" accept="image/*" class="hidden" onchange="pickImg(this,'${key}')"></label>
+    ${C[key] ? `<button onclick="clearImg('${key}')" class="text-sm text-gray-500">Quitar</button>` : ''}</div></div></div>`;
+  L.innerHTML = blk('home', 'Logo de la pantalla principal', 'Aparece arriba a la izquierda, al lado de “Hola, …”. Reemplaza el ícono redondo. Conviene un PNG con fondo transparente.', C.home ? `<img src="${C.home}" alt="" class="max-h-14 max-w-full object-contain">` : none,
+      C.home ? '<button onclick="homeEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button>' : '')
+    + blk('logo', 'Logo del comprobante', 'Reemplaza el logo y el texto “Mercado Pago” de arriba. Conviene un PNG con fondo transparente.', C.logo ? `<img src="${C.logo}" alt="" class="max-h-14 max-w-full object-contain">` : none,
+      C.logo ? '<button onclick="logoEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button>' : '')
+    + blk('card', 'Ícono de la tarjeta azul', 'Reemplaza el ícono y el texto “mercado pago” de la tarjeta que aparece al transferir. Conviene un PNG con fondo transparente.', C.card ? `<img src="${C.card}" alt="" class="max-h-14 max-w-full object-contain">` : none,
+      C.card ? '<button onclick="cardEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button>' : '')
+    + blk('ad', 'Imagen al final del comprobante', 'Ocupa el lugar de la tarjeta de “Mago, tu asistente”.', C.ad ? `<img src="${C.ad}" alt="" class="max-h-24 max-w-full rounded-xl object-contain">` : none)
+    + blk('attach', 'Imagen del espacio en blanco', 'Se muestra al final del comprobante, en el espacio en blanco. Si no cargás ninguna, queda solo el espacio vacío.', C.attach ? `<img src="${C.attach}" alt="" class="max-h-24 max-w-full rounded-xl object-contain">` : none)
+    + blk('bank', 'Foto de mi banco', 'Ícono junto a tu nombre en “Origen y destino”.', badge(myBk(), 44));
+}
+function secretPage() {
+  C_IMG = null;
+  open(head('Ajustes del simulador') +
+    `<h4 class="font-semibold mb-1">Mi cuenta</h4><p class="text-sm text-gray-500 mb-3">Estos datos se usan en el saludo, en “Tus alias” y como origen en los comprobantes.</p>` +
+    field('m_short', 'Nombre en el saludo (“Hola, …”)', 'Ej: Agustin', `value="${esc(YO.corto)}" autocomplete="off"`) +
+    field('m_name', 'Nombre completo', 'Ej: Emiliano Agustin Balmaceda', `value="${esc(YO.nombre)}" autocomplete="off"`) +
+    field('m_cuit', 'CUIT/CUIL', 'Ej: 20-12345678-9', `value="${esc(YO.cuit)}" inputmode="numeric" autocomplete="off"`) +
+    field('m_cvu', 'CVU (22 números)', '0000003100000000000000', `value="${esc(YO.cvu)}" inputmode="numeric" maxlength="22" autocomplete="off"`) +
+    field('m_alias', 'Alias', 'Ej: agustin.sim.mp', `value="${esc(YO.alias)}" autocapitalize="none" autocomplete="off" spellcheck="false"`) + errBox2 +
+    ctaBtn('Guardar mi cuenta', 'saveMe()') + `<button onclick="restoreMe()" class="w-full py-3 text-[var(--ind)] font-semibold text-sm">Restaurar datos originales</button>` +
+    `<hr class="my-6 border-gray-200"><h4 class="font-semibold mb-1">Imágenes</h4><p class="text-sm text-gray-500 mb-4">Subí tus propias imágenes para personalizar la pantalla principal y el comprobante.</p><div id="custom"></div><hr class="my-6 border-gray-200"><h4 class="font-semibold mb-1">Nuevo contacto</h4><p class="text-sm text-gray-500 mb-3">Cargá cuentas ficticias para poder transferirles. Aparecen en “Recientes”.</p>` +
+    field('c_alias', 'Alias', 'Ej: panaderia.santi.mp', 'autocapitalize="none" autocomplete="off" spellcheck="false"') +
+    field('c_name', 'Nombre completo', 'Ej: Pérez Juan Carlos', 'autocomplete="off"') +
+    field('c_cuit', 'CUIT/CUIL', 'Ej: 20-12345678-9', 'inputmode="numeric" autocomplete="off"') +
+    field('c_bank', 'Nombre del banco o billetera', 'Ej: Banco Macro', 'autocomplete="off" oninput="updBankPrev()"') +
+    `<div class="mb-3"><span class="text-sm text-gray-600">Ícono del banco (foto)</span><div class="flex items-center gap-3 mt-1"><span id="c_badge">${badge({ n: 'Banco' }, 44)}</span>
+      <label class="flex-1 text-center border-2 border-dashed border-[#CBD0E6] rounded-2xl py-3 text-[var(--ind)] font-semibold cursor-pointer">Subir foto<input type="file" accept="image/*" class="hidden" onchange="pickBankImg(this)"></label>
+      <button onclick="C_IMG=null;updBankPrev()" class="text-sm text-gray-500 px-1">Quitar</button></div><p class="text-xs text-gray-400 mt-1">Sin foto, se usa un ícono con las iniciales del banco.</p></div>` +
+    field('c_acc', 'CBU / CVU (22 números)', '0000000000000000000000', 'inputmode="numeric" maxlength="22" autocomplete="off"') + errBox +
+    ctaBtn('Guardar contacto', 'saveContact()') +
+    `<h4 class="font-semibold mt-7 mb-1">Contactos guardados</h4><div id="saved"></div>
+     <div class="mt-8 pt-5 border-t border-gray-200"><p class="text-xs text-gray-500 mb-2">Reinicia el saldo y la actividad. Tu cuenta y los contactos guardados se conservan.</p>${ctaBtn('Reiniciar saldo y actividad', 'resetPrompt()', 'bg-[var(--soft)] text-red-600')}</div>`, () => { renderSaved(); renderCustom(); });
+}
+function renderSaved() {
+  const L = $('#saved'); if (!L) return; const list = S.contacts || [];
+  L.innerHTML = list.length ? list.map((c, i) => `<div class="flex items-center gap-3 py-3 border-b border-gray-100">${badge(c.bk[0], 32)}
+    <div class="flex-1 min-w-0"><p class="font-medium truncate">${esc(c.n)}</p><p class="text-xs text-gray-500 truncate">${esc(c.a)} · ${bname(c.bk[0])}</p></div>
+    <button onclick="delContact(${i})" class="text-sm text-red-600 font-medium px-2">Eliminar</button></div>`).join('')
+    : '<p class="text-sm text-gray-400 py-2">Todavía no cargaste contactos.</p>';
+}
+function saveContact() {
+  const a = $('#c_alias').value.trim().toLowerCase(), n = $('#c_name').value.trim().replace(/\s+/g, ' '), cu = $('#c_cuit').value.replace(/\D/g, ''),
+    bn = $('#c_bank').value.trim().replace(/\s+/g, ' '), acc = $('#c_acc').value.replace(/\D/g, '');
+  if (!/^[a-z0-9.\-]{6,20}$/.test(a)) return err('Alias inválido: usá de 6 a 20 letras, números, puntos o guiones.');
+  if (n.length < 3) return err('Escribí el nombre completo.');
+  if (cu.length !== 11) return err('El CUIT/CUIL tiene 11 números.');
+  if (bn.length < 2) return err('Escribí el nombre del banco o billetera.');
+  if (acc.length !== 22) return err('El CBU/CVU tiene 22 números (escribiste ' + acc.length + ').');
+  if ([...SUG, ...REC, ...MERCH, ...S.contacts].some(c => c.a === a)) return err('Ya existe un contacto con ese alias.');
+  S.contacts.push({ n, a, bk: [{ n: bn, img: C_IMG }], cuit: fmtCuit(cu), accT: acc.startsWith('0000003') ? 'CVU' : 'CBU', accV: acc, custom: 1 });
+  try { render(); } catch (e) {}
+  err(''); ['c_alias', 'c_name', 'c_cuit', 'c_bank', 'c_acc'].forEach(id => $('#' + id).value = ''); C_IMG = null; updBankPrev();
+  renderSaved(); toast('Contacto guardado. Ya podés transferirle.');
+}
+function delContact(i) { S.contacts.splice(i, 1); render(); renderSaved(); }
+function saveMe() {
+  const sh = $('#m_short').value.trim(), nm = $('#m_name').value.trim().replace(/\s+/g, ' '), cu = $('#m_cuit').value.replace(/\D/g, ''), cvu = $('#m_cvu').value.replace(/\D/g, ''), al = $('#m_alias').value.trim().toLowerCase();
+  const e = m => err(m, 'err2');
+  if (!sh) return e('Escribí el nombre para el saludo.'); if (nm.length < 3) return e('Escribí tu nombre completo.');
+  if (cu.length !== 11) return e('El CUIT/CUIL tiene 11 números.'); if (cvu.length !== 22) return e('El CVU tiene 22 números (escribiste ' + cvu.length + ').');
+  if (!/^[a-z0-9.\-]{6,20}$/.test(al)) return e('Alias inválido: usá de 6 a 20 letras, números, puntos o guiones.');
+  Object.assign(YO, { corto: sh, nombre: nm, cuit: fmtCuit(cu), cvu, alias: al }); S.me = { ...YO }; applyMe(); render(); e(''); toast('Tu cuenta se actualizó.');
+}
+function restoreMe() { Object.assign(YO, YO0); S.me = null; applyMe(); render(); closeAll(); toast('Datos originales restaurados.'); }
+
+/* ================= Eventos ================= */
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'), mv = e.target.closest('[data-mov]'), t = e.target.closest('[data-toast]');
+  if (g) {
+    const k = g.dataset.go;
+    if (k === 'ingresar') menuIngresar(); else if (k === 'alias') showAlias(); else if (k === 'loan') formPrestamo(); else if (k === 'secret') secretPage();
+    else if (k === 'activity') $('#activity').scrollIntoView({ behavior: 'smooth' }); else openTransfer(k);
+  } else if (mv) { const m = S.movs.find(x => x.id === +mv.dataset.mov); m && (m.toName ? receiptPage(m.id) : oldReceipt(m)); }
+  else if (t) toast(t.dataset.toast);
+});
+$('#eye').onclick = () => { S.hidden = !S.hidden; render(); };
+function resetPrompt() { open(head('Reiniciar simulador') + `<p class="text-sm text-gray-600 mb-4">Se borra la actividad y el saldo vuelve a ${money(50000)}.</p><div class="mt-auto flex flex-col gap-2">${ctaBtn('Reiniciar', 'resetAll()', 'bg-red-600 text-white')}${ctaBtn('Cancelar', 'pop()', 'text-[var(--ind)]')}</div>`); }
+function resetAll() { const keep = S.contacts || [], me = S.me || null, cu = S.custom || {}; store.del(); S = initialState(); S.contacts = keep; S.me = me; S.custom = cu; render(); closeAll(); }
+render(); fixLogoAr();
+/* PWA: registra el service worker (solo funciona con https o localhost) */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
