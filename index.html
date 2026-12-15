@@ -52,7 +52,15 @@
 </style>
 </head>
 <body>
-<div id="app" class="max-w-md mx-auto min-h-screen bg-white relative pb-28 overflow-x-hidden">
+<div id="splash" style="display:none;position:fixed;inset:0;z-index:100;background:#FFE600;transition:opacity .45s ease"></div>
+<script>
+/* Apertura: si hay un logo de apertura cargado, se muestra enseguida (antes que el resto) sobre fondo amarillo. */
+(function () { try { var s = JSON.parse(localStorage.getItem('mp_sim_v3') || 'null'), c = s && s.custom; if (!c || !c.splash) return;
+  var g = c.splashPos || { w: .4, cx: .5, cy: .5 }, e = document.getElementById('splash'), i = new Image(); i.alt = '';
+  i.style.cssText = 'position:absolute;max-width:none;left:' + g.cx * 100 + '%;top:' + g.cy * 100 + '%;width:' + g.w * 100 + '%;transform:translate(-50%,-50%)';
+  i.src = c.splash; e.appendChild(i); e.style.display = 'block'; } catch (x) {} })();
+</script>
+<div id="app"class="max-w-md mx-auto min-h-screen bg-white relative pb-28 overflow-x-hidden">
 
   <div class="absolute inset-x-0 top-0 h-[215px]" style="background:var(--yel);clip-path:polygon(0 0,100% 0,100% 80%,0 100%)"></div>
 
@@ -351,7 +359,7 @@ let AMT = 0;
 function amountPage() {
   const c = DEST; AMT = 0;
   push(`${bar()}<h1 class="px-4 mt-7 text-[28px] font-bold">Ingresá el monto</h1>${contactHead(c, 1)}
-    <div class="mt-auto px-4"><div class="flex items-center text-[56px] font-semibold text-[var(--mute)] leading-none"><span>$</span>
+    <div class="mt-auto px-4"><div id="amtRow" class="flex items-center text-[56px] font-semibold text-[var(--mute)] leading-none"><span>$</span>
       <input id="amt" inputmode="decimal" autocomplete="off" placeholder="0" class="ml-3 w-full bg-transparent border-0 caret-[var(--ind)] min-w-0" style="border:0"></div>
       <p class="mt-2 text-[15px] text-[var(--mute)] flex items-center gap-2">Disponible: <b class="text-[var(--ink)]">${money(S.balance)}</b><span class="text-[var(--ind)]">${svg('eye', '!w-5 !h-5')}</span></p>
       <p id="aerr" class="text-sm text-red-600 min-h-[1.25rem] mt-1"></p></div>
@@ -366,6 +374,7 @@ function fmtAmt(el) {
   let v = el.value.replace(/[^\d,]/g, ''); const i = v.indexOf(',');
   let ent = (i < 0 ? v : v.slice(0, i)).replace(/^0+(?=\d)/, ''), dec = i < 0 ? null : v.slice(i + 1).replace(/,/g, '').slice(0, 2);
   el.value = group(ent) + (dec !== null ? ',' + dec : ''); AMT = parseAmt(el.value);
+  $('#amtRow').style.color = el.value ? 'var(--ink)' : 'var(--mute)';
   const bad = AMT > S.balance, ok = AMT > 0 && !bad, b = $('#cont');
   $('#aerr').textContent = bad ? 'No tenés saldo suficiente. Ingresá dinero primero.' : '';
   b.disabled = !ok; b.className = 'w-full h-12 rounded-2xl font-semibold text-base ' + (ok ? 'bg-[var(--ind)] text-white' : 'bg-[#D2D4E8] text-[#9A9DBC]');
@@ -507,6 +516,48 @@ async function homeEditor() {
     sl.oninput = () => { G.h = +sl.value; paint(); };
     pg.querySelector('#hdAuto').onclick = () => { G = { h: 48, dx: 0, dy: 0 }; paint(); };
     pg.querySelector('#hdSave').onclick = () => { S.custom = S.custom || {}; S.custom.homePos = { h: G.h, dx: G.dx, dy: G.dy }; S.custom.homeAr = ar; render(); renderCustom(); pop(); toast('Logo guardado.'); };
+    paint();
+  }, { noLoad: true });
+}
+
+/* ================= Logo de apertura (editable) =================
+   w = ancho del logo (fracción del ancho de la pantalla); cx, cy = centro del logo (fracción del ancho y del alto). */
+function splashGeo() { const C = S.custom || {}; return C.splashPos ? { ...C.splashPos } : { w: .4, cx: .5, cy: .5 }; }
+function previewSplash() {
+  const C = S.custom || {}; if (!C.splash) return; const g = splashGeo(), el = document.createElement('div');
+  el.style.cssText = 'position:fixed;inset:0;z-index:100;background:#FFE600;transition:opacity .45s ease';
+  el.innerHTML = `<img src="${C.splash}" alt="" style="position:absolute;max-width:none;left:${g.cx * 100}%;top:${g.cy * 100}%;width:${g.w * 100}%;transform:translate(-50%,-50%)">`;
+  el.onclick = () => el.remove(); document.body.appendChild(el);
+  setTimeout(() => { el.style.opacity = 0; }, 1300); setTimeout(() => el.remove(), 1800);
+}
+async function splashEditor() {
+  const C = S.custom || {}; if (!C.splash) return;
+  if (!C.splashAr) { const im = await loadImg(C.splash); if (!im) return toast('No se pudo leer el logo.'); C.splashAr = im.width / im.height; }
+  const ar = C.splashAr; let G = splashGeo();
+  const html = `<div class="p-4 pt-5 flex-1 flex flex-col">${head('Acomodar logo de apertura')}
+    <p class="text-sm text-gray-500 mb-4">Arrastrá el logo para moverlo. Así se ve la pantalla que aparece un instante cuando abrís la app.</p>
+    <div id="spBox" class="relative mx-auto w-[52%] rounded-2xl overflow-hidden border border-[#D5D8EA]" style="aspect-ratio:9/19.5;background:#FFE600;touch-action:none">
+      <img id="spImg" src="${C.splash}" alt="" draggable="false" class="absolute select-none" style="max-width:none;cursor:grab;touch-action:none;outline:2px dashed rgba(54,64,200,.7);transform:translate(-50%,-50%)"></div>
+    <label class="block mt-6 text-sm font-medium">Tamaño del logo</label><input id="spW" type="range" min="0.05" max="0.95" step="0.005" class="w-full">
+    <div class="flex gap-2 mt-4">
+      <button id="spCx" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Centrar ↔</button>
+      <button id="spCy" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Centrar ↕</button>
+      <button id="spAuto" class="flex-1 h-10 rounded-xl bg-[var(--soft)] text-[var(--ind)] text-sm font-semibold">Automático</button>
+    </div>
+    <div class="mt-auto pt-6">${ctaBtn('Guardar', '', '', 'id="spSave"')}</div></div>`;
+  push(html, pg => {
+    const box = pg.querySelector('#spBox'), im = pg.querySelector('#spImg'), sw = pg.querySelector('#spW');
+    const clamp = () => { G.cx = Math.min(1, Math.max(0, G.cx)); G.cy = Math.min(1, Math.max(0, G.cy)); };
+    const paint = () => { im.style.left = G.cx * 100 + '%'; im.style.top = G.cy * 100 + '%'; im.style.width = G.w * 100 + '%'; sw.value = G.w; };
+    let d = null;
+    im.onpointerdown = e => { d = { px: e.clientX, py: e.clientY, x: G.cx, y: G.cy }; im.setPointerCapture(e.pointerId); im.style.cursor = 'grabbing'; e.preventDefault(); };
+    im.onpointermove = e => { if (!d) return; G.cx = d.x + (e.clientX - d.px) / (box.clientWidth || 1); G.cy = d.y + (e.clientY - d.py) / (box.clientHeight || 1); clamp(); paint(); };
+    im.onpointerup = im.onpointercancel = () => { d = null; im.style.cursor = 'grab'; };
+    sw.oninput = () => { G.w = +sw.value; paint(); };
+    pg.querySelector('#spCx').onclick = () => { G.cx = .5; paint(); };
+    pg.querySelector('#spCy').onclick = () => { G.cy = .5; paint(); };
+    pg.querySelector('#spAuto').onclick = () => { G = { w: .4, cx: .5, cy: .5 }; paint(); };
+    pg.querySelector('#spSave').onclick = () => { S.custom = S.custom || {}; S.custom.splashPos = { w: G.w, cx: G.cx, cy: G.cy }; S.custom.splashAr = ar; render(); renderCustom(); pop(); toast('Logo de apertura guardado.'); };
     paint();
   }, { noLoad: true });
 }
@@ -718,7 +769,7 @@ function pickBankImg(inp) {
   r.readAsDataURL(f);
 }
 function myBk() { return S.custom && S.custom.bank ? { n: 'Mercado Pago', img: S.custom.bank } : 'mp'; }
-const IMG_OPT = { home: { w: 600, h: 300, t: 'image/png' }, attach: { w: 1000, h: 1600, t: 'image/jpeg' }, logo: { w: 1200, h: 400, t: 'image/png' }, card: { w: 800, h: 400, t: 'image/png' }, ad: { w: 1000, h: 800, t: 'image/jpeg' }, bank: { sq: 96, t: 'image/png' } };
+const IMG_OPT = { splash: { w: 800, h: 800, t: 'image/png' }, home: { w: 600, h: 300, t: 'image/png' }, attach: { w: 1000, h: 1600, t: 'image/jpeg' }, logo: { w: 1200, h: 400, t: 'image/png' }, card: { w: 800, h: 400, t: 'image/png' }, ad: { w: 1000, h: 800, t: 'image/jpeg' }, bank: { sq: 96, t: 'image/png' } };
 function pickImg(inp, key) {
   const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader();
   r.onload = () => { const im = new Image(); im.onerror = () => toast('No se pudo leer esa imagen.');
@@ -726,22 +777,24 @@ function pickImg(inp, key) {
       if (o.sq) { const k = Math.min(im.width, im.height); cv.width = cv.height = o.sq; x.fillStyle = '#fff'; x.fillRect(0, 0, o.sq, o.sq); x.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, o.sq, o.sq); }
       else { const sc = Math.min(1, o.w / im.width, o.h / im.height); cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc); if (o.t === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); } x.drawImage(im, 0, 0, cv.width, cv.height); }
       let out = cv;
-      if (key === 'logo' || key === 'card' || key === 'home') { try { const w = cv.width, h = cv.height, d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (j * w + i) * 4; if (d[q + 3] > 16 && !(d[q] > 245 && d[q + 1] > 245 && d[q + 2] > 245)) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
+      if (key === 'logo' || key === 'card' || key === 'home' || key === 'splash') { try { const w = cv.width, h = cv.height, d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (j * w + i) * 4; if (d[q + 3] > 16 && (key === 'splash' || !(d[q] > 245 && d[q + 1] > 245 && d[q + 2] > 245))) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
         if (x1 >= 0 && (x0 > 0 || y0 > 0 || x1 < w - 1 || y1 < h - 1)) { const cw = x1 - x0 + 1, ch = y1 - y0 + 1, c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; c2.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, cw, ch); out = c2; } } catch (e) { /* sin recorte */ } }
-      S.custom = S.custom || {}; S.custom[key] = out.toDataURL(o.t, .88); if (key === 'logo') { S.custom.logoAr = out.width / out.height; delete S.custom.logoPos; } if (key === 'card') { S.custom.cardAr = out.width / out.height; delete S.custom.cardPos; } if (key === 'home') { S.custom.homeAr = out.width / out.height; delete S.custom.homePos; }
-      render(); renderCustom(); toast('Imagen guardada.'); if (key === 'logo') logoEditor(); if (key === 'card') cardEditor(); if (key === 'home') homeEditor(); };
+      S.custom = S.custom || {}; S.custom[key] = out.toDataURL(o.t, .88); if (key === 'logo') { S.custom.logoAr = out.width / out.height; delete S.custom.logoPos; } if (key === 'card') { S.custom.cardAr = out.width / out.height; delete S.custom.cardPos; } if (key === 'home') { S.custom.homeAr = out.width / out.height; delete S.custom.homePos; } if (key === 'splash') { S.custom.splashAr = out.width / out.height; delete S.custom.splashPos; }
+      render(); renderCustom(); toast('Imagen guardada.'); if (key === 'logo') logoEditor(); if (key === 'card') cardEditor(); if (key === 'home') homeEditor(); if (key === 'splash') splashEditor(); };
     im.src = r.result; };
   r.readAsDataURL(f);
 }
-function clearImg(key) { if (S.custom) { delete S.custom[key]; if (key === 'logo') { delete S.custom.logoPos; delete S.custom.logoAr; } if (key === 'card') { delete S.custom.cardPos; delete S.custom.cardAr; } if (key === 'home') { delete S.custom.homePos; delete S.custom.homeAr; } } render(); renderCustom(); }
+function clearImg(key) { if (S.custom) { delete S.custom[key]; if (key === 'logo') { delete S.custom.logoPos; delete S.custom.logoAr; } if (key === 'card') { delete S.custom.cardPos; delete S.custom.cardAr; } if (key === 'home') { delete S.custom.homePos; delete S.custom.homeAr; } if (key === 'splash') { delete S.custom.splashPos; delete S.custom.splashAr; } } render(); renderCustom(); }
 function renderCustom() {
   const L = $('#custom'); if (!L) return; const C = S.custom || {}, none = '<span class="text-xs text-gray-400">Predeterminado</span>';
   const blk = (key, title, desc, prev, extra) => `<div class="mb-5"><p class="font-medium text-[15px]">${title}</p><p class="text-xs text-gray-500 mb-2">${desc}</p>
     <div class="flex items-center gap-3"><div class="flex-1 min-w-0 min-h-[60px] rounded-xl bg-[#F5F6FA] flex items-center justify-center p-2 overflow-hidden">${prev}</div>
     <div class="flex flex-col gap-1.5 shrink-0 items-stretch">${extra || ''}<label class="text-center border-2 border-dashed border-[#CBD0E6] rounded-xl px-4 py-2 text-[var(--ind)] text-sm font-semibold cursor-pointer">${C[key] ? 'Cambiar' : 'Subir'}<input type="file" accept="image/*" class="hidden" onchange="pickImg(this,'${key}')"></label>
     ${C[key] ? `<button onclick="clearImg('${key}')" class="text-sm text-gray-500">Quitar</button>` : ''}</div></div></div>`;
-  L.innerHTML = blk('home', 'Logo de la pantalla principal', 'Aparece arriba a la izquierda, al lado de “Hola, …”. Reemplaza el ícono redondo. Conviene un PNG con fondo transparente.', C.home ? `<img src="${C.home}" alt="" class="max-h-14 max-w-full object-contain">` : none,
+  L.innerHTML = blk('splash', 'Logo de apertura (al abrir la app)', 'Se ve un instante sobre fondo amarillo apenas abrís la app, antes de la pantalla principal. Conviene un PNG con fondo transparente. Si no cargás ninguno, no se muestra esta pantalla.', C.splash ? `<img src="${C.splash}" alt="" class="max-h-14 max-w-full object-contain">` : none,
+      C.splash ? '<button onclick="splashEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button><button onclick="previewSplash()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Probar</button>' : '')
+    + blk('home', 'Logo de la pantalla principal', 'Aparece arriba a la izquierda, al lado de “Hola, …”. Reemplaza el ícono redondo. Conviene un PNG con fondo transparente.', C.home ? `<img src="${C.home}" alt="" class="max-h-14 max-w-full object-contain">` : none,
       C.home ? '<button onclick="homeEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button>' : '')
     + blk('logo', 'Logo del comprobante', 'Reemplaza el logo y el texto “Mercado Pago” de arriba. Conviene un PNG con fondo transparente.', C.logo ? `<img src="${C.logo}" alt="" class="max-h-14 max-w-full object-contain">` : none,
       C.logo ? '<button onclick="logoEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button>' : '')
@@ -824,6 +877,9 @@ $('#eye').onclick = () => { S.hidden = !S.hidden; render(); };
 function resetPrompt() { open(head('Reiniciar simulador') + `<p class="text-sm text-gray-600 mb-4">Se borra la actividad y el saldo vuelve a ${money(50000)}.</p><div class="mt-auto flex flex-col gap-2">${ctaBtn('Reiniciar', 'resetAll()', 'bg-red-600 text-white')}${ctaBtn('Cancelar', 'pop()', 'text-[var(--ind)]')}</div>`); }
 function resetAll() { const keep = S.contacts || [], me = S.me || null, cu = S.custom || {}; store.del(); S = initialState(); S.contacts = keep; S.me = me; S.custom = cu; render(); closeAll(); }
 render(); fixLogoAr(); loadSound();
+/* Si hay logo de apertura, se muestra un instante y se desvanece. */
+(function () { const sp = $('#splash'); if (!sp || sp.style.display !== 'block') return;
+  setTimeout(() => { sp.style.opacity = 0; sp.style.pointerEvents = 'none'; setTimeout(() => sp.remove(), 500); }, 1300); })();
 /* PWA: registra el service worker (solo funciona con https o localhost) */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
