@@ -32,8 +32,16 @@
   @keyframes sp { to { transform:rotate(360deg) } }
   .sq { width:42px; height:42px; border-radius:14px; background:var(--soft); color:var(--ind); display:flex; align-items:center; justify-content:center; }
   .tbtn { background:#3640C8 !important; position:relative; overflow:hidden; pointer-events:none; }
-  .tfill { position:absolute; left:0; top:0; bottom:0; width:0; background:#262C9B; animation:fillbar 1.8s cubic-bezier(.35,.1,.4,1) forwards; }
-  @keyframes fillbar { to { width:100% } }
+  .tfill { position:absolute; left:0; top:0; bottom:0; width:0; background:#262C9B; animation:fillbar 4.2s linear forwards; }
+  /* La barra avanza, se "traba" un momento a ~40%, vuelve a avanzar, se frena otra vez a ~75% y termina. */
+  @keyframes fillbar {
+    0% { width:0; animation-timing-function:cubic-bezier(.3,.1,.3,1) }
+    24% { width:38%; animation-timing-function:linear }
+    36% { width:41%; animation-timing-function:cubic-bezier(.4,0,.3,1) }
+    62% { width:74%; animation-timing-function:linear }
+    70% { width:76%; animation-timing-function:cubic-bezier(.4,0,.2,1) }
+    100% { width:100% }
+  }
   .fi { animation:fi .6s ease both } @keyframes fi { from { opacity:0 } to { opacity:1 } }
   .tk { position:relative; width:70px; height:70px; }
   .tk .tkring { position:absolute; inset:0; width:100%; height:100%; animation:ringA .8s cubic-bezier(.4,0,.2,1) .3s both; }
@@ -394,10 +402,11 @@ function toSummary() {
     <div class="flex justify-center gap-2 mt-3"><i class="w-6 h-2.5 rounded-full bg-[var(--ink)]"></i>${'<i class="w-2.5 h-2.5 rounded-full bg-gray-400"></i>'.repeat(4)}</div>
     ${blob('top:58%')}<div class="p-4 pt-5">${ctaBtn(MODE === 'pay' ? 'Pagar' : 'Transferir', 'doTransfer(this)')}</div>`);
 }
+const BAR_MS = 4200; // duración de la barra del botón (tiene que coincidir con la animación fillbar)
 function doTransfer(btn) {
   if (btn.dataset.busy) return; btn.dataset.busy = 1; primeSound();
   const pay = MODE === 'pay', c = DEST, amt = AMT;
-  btn.classList.add('tbtn'); btn.innerHTML = `<i class="tfill"></i><span class="relative">${pay ? 'Pagando' : 'Transfiriendo'}</span>`;
+  btn.classList.add('tbtn'); btn.innerHTML = `<i class="tfill" style="animation-duration:${BAR_MS}ms"></i><span class="relative">${pay ? 'Pagando' : 'Transfiriendo'}</span>`;
   setTimeout(() => {
     const p = push(`<div class="flex-1 flex items-center justify-center"><div class="spin"></div></div>${blob('bottom:110px')}`, null, { noLoad: true, instant: true });
     setTimeout(() => {
@@ -412,7 +421,7 @@ function doTransfer(btn) {
         ${blob('top:62%')}<div class="mt-auto p-4 flex flex-col gap-3 fi">${ctaBtn(svg('share') + 'Compartir comprobante', `receiptPage(${m.id})`)}${ctaBtn(pay ? 'Hacer otro pago' : 'Hacer otra transferencia', 'again()', 'bg-[var(--soft)] text-[var(--ind)]')}</div>`;
       playSound();
     }, 1300);
-  }, 1900);
+  }, BAR_MS + 200);
 }
 function again() { reset(); openTransfer(MODE); }
 
