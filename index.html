@@ -386,7 +386,7 @@ function toSummary() {
     ${blob('top:58%')}<div class="p-4 pt-5">${ctaBtn(MODE === 'pay' ? 'Pagar' : 'Transferir', 'doTransfer(this)')}</div>`);
 }
 function doTransfer(btn) {
-  if (btn.dataset.busy) return; btn.dataset.busy = 1;
+  if (btn.dataset.busy) return; btn.dataset.busy = 1; primeSound();
   const pay = MODE === 'pay', c = DEST, amt = AMT;
   btn.classList.add('tbtn'); btn.innerHTML = `<i class="tfill"></i><span class="relative">${pay ? 'Pagando' : 'Transfiriendo'}</span>`;
   setTimeout(() => {
@@ -401,6 +401,7 @@ function doTransfer(btn) {
           <div class="flex items-start gap-3.5 mt-6"><span class="w-[52px] h-[52px] shrink-0 rounded-full border-2 border-[#D5D8EA] flex items-center justify-center text-[var(--ind)]">${svg('apps')}</span>
             <div><p class="text-lg font-semibold leading-snug">Categorizá esta ${pay ? 'operación' : 'transferencia'} para ordenar tus gastos.</p><button onclick="toast('Las categorías no están disponibles en el simulador.')" class="text-[var(--ind)] font-semibold mt-1">Elegir categoría →</button></div></div></div></div>
         ${blob('top:62%')}<div class="mt-auto p-4 flex flex-col gap-3 fi">${ctaBtn(svg('share') + 'Compartir comprobante', `receiptPage(${m.id})`)}${ctaBtn(pay ? 'Hacer otro pago' : 'Hacer otra transferencia', 'again()', 'bg-[var(--soft)] text-[var(--ind)]')}</div>`;
+      playSound();
     }, 1300);
   }, 1900);
 }
@@ -446,6 +447,36 @@ async function logoEditor() {
     paint();
   }, { noLoad: true });
 }
+
+/* ================= Sonido de la transferencia (personalizado) =================
+   El audio se guarda en IndexedDB (no en localStorage, para no llenar el estado de la app). */
+const sndDB = {
+  _db: null,
+  open() { return new Promise((res, rej) => { if (this._db) return res(this._db); try { const r = indexedDB.open('mpsim', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => { this._db = r.result; res(r.result); }; r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('files').objectStore('files').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('files', 'readwrite'); t.objectStore('files').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
+  async del(k) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('files', 'readwrite'); t.objectStore('files').delete(k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+};
+const SND = { el: null, url: null };
+function setSound(buf, type) { if (SND.url) URL.revokeObjectURL(SND.url); SND.url = URL.createObjectURL(new Blob([buf], { type: type || 'audio/mpeg' })); SND.el = new Audio(SND.url); SND.el.preload = 'auto'; }
+function dropSound() { if (SND.url) URL.revokeObjectURL(SND.url); SND.url = SND.el = null; }
+async function loadSound() {
+  try { const f = await sndDB.get('sound'); if (f && f.buf) setSound(f.buf, f.type); else if (S.custom && S.custom.soundName) { delete S.custom.soundName; render(); } } catch (e) { /* sin almacenamiento: el sonido solo dura la sesión */ }
+}
+function playSound() { const a = SND.el; if (!a) return; try { a.muted = false; a.currentTime = 0; const p = a.play(); p && p.catch(() => {}); } catch (e) {} }
+// Desbloquea el audio dentro del toque del usuario (hace falta en iPhone/Safari) para que suene después, sin otro toque.
+function primeSound() { const a = SND.el; if (!a) return; try { a.muted = true; const p = a.play(); if (p) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); } catch (e) {} }
+async function pickSound(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return; inp.value = '';
+  if (f.size > 8 * 1024 * 1024) return toast('Ese audio pesa demasiado (máximo 8 MB).');
+  if (f.type && !f.type.startsWith('audio') && !/\.(mp3|m4a|wav|ogg|aac|opus|webm|flac)$/i.test(f.name)) return toast('Ese archivo no parece un audio.');
+  let buf; try { buf = await f.arrayBuffer(); } catch (e) { return toast('No se pudo leer ese audio.'); }
+  setSound(buf, f.type);
+  let saved = true; try { await sndDB.set('sound', { buf, type: f.type, name: f.name }); } catch (e) { saved = false; }
+  S.custom = S.custom || {}; S.custom.soundName = f.name; render(); renderCustom();
+  toast(saved ? 'Sonido guardado.' : 'Sonido cargado, pero solo dura mientras la app esté abierta.'); playSound();
+}
+async function clearSound() { dropSound(); try { await sndDB.del('sound'); } catch (e) {} if (S.custom) delete S.custom.soundName; render(); renderCustom(); }
 
 /* ================= Logo de la pantalla principal (editable) =================
    h = alto del logo en px; dx, dy = desplazamiento en px respecto de su lugar original. */
@@ -718,7 +749,11 @@ function renderCustom() {
       C.card ? '<button onclick="cardEditor()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Acomodar</button>' : '')
     + blk('ad', 'Imagen al final del comprobante', 'Ocupa el lugar de la tarjeta de “Mago, tu asistente”.', C.ad ? `<img src="${C.ad}" alt="" class="max-h-24 max-w-full rounded-xl object-contain">` : none)
     + blk('attach', 'Imagen del espacio en blanco', 'Se muestra al final del comprobante, en el espacio en blanco. Si no cargás ninguna, queda solo el espacio vacío.', C.attach ? `<img src="${C.attach}" alt="" class="max-h-24 max-w-full rounded-xl object-contain">` : none)
-    + blk('bank', 'Foto de mi banco', 'Ícono junto a tu nombre en “Origen y destino”.', badge(myBk(), 44));
+    + blk('bank', 'Foto de mi banco', 'Ícono junto a tu nombre en “Origen y destino”.', badge(myBk(), 44))
+    + `<hr class="my-6 border-gray-200"><h4 class="font-semibold mb-1">Sonido</h4><p class="text-sm text-gray-500 mb-4">Cargá tu propio audio para la transferencia.</p>
+    <div class="mb-5"><p class="font-medium text-[15px]">Sonido de la transferencia</p><p class="text-xs text-gray-500 mb-2">Suena cuando aparece el tick verde. Sirve MP3, M4A, WAV u otros audios (hasta 8 MB).</p>
+    <div class="flex items-center gap-3"><div class="flex-1 min-w-0 min-h-[60px] rounded-xl bg-[#F5F6FA] flex items-center justify-center p-2 text-sm text-gray-600 text-center break-all">${C.soundName ? '🔊 ' + esc(C.soundName) : none}</div>
+    <div class="flex flex-col gap-1.5 shrink-0 items-stretch">${C.soundName ? '<button onclick="playSound()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Probar</button>' : ''}<label class="text-center border-2 border-dashed border-[#CBD0E6] rounded-xl px-4 py-2 text-[var(--ind)] text-sm font-semibold cursor-pointer">${C.soundName ? 'Cambiar' : 'Subir'}<input type="file" accept="audio/*" class="hidden" onchange="pickSound(this)"></label>${C.soundName ? '<button onclick="clearSound()" class="text-sm text-gray-500">Quitar</button>' : ''}</div></div></div>`;
 }
 function secretPage() {
   C_IMG = null;
@@ -788,7 +823,7 @@ document.addEventListener('click', e => {
 $('#eye').onclick = () => { S.hidden = !S.hidden; render(); };
 function resetPrompt() { open(head('Reiniciar simulador') + `<p class="text-sm text-gray-600 mb-4">Se borra la actividad y el saldo vuelve a ${money(50000)}.</p><div class="mt-auto flex flex-col gap-2">${ctaBtn('Reiniciar', 'resetAll()', 'bg-red-600 text-white')}${ctaBtn('Cancelar', 'pop()', 'text-[var(--ind)]')}</div>`); }
 function resetAll() { const keep = S.contacts || [], me = S.me || null, cu = S.custom || {}; store.del(); S = initialState(); S.contacts = keep; S.me = me; S.custom = cu; render(); closeAll(); }
-render(); fixLogoAr();
+render(); fixLogoAr(); loadSound();
 /* PWA: registra el service worker (solo funciona con https o localhost) */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
