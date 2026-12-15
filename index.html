@@ -193,6 +193,9 @@ const newCode = () => '1' + String(Math.floor(Math.random() * 1e12)).padStart(12
 const initialState = () => ({ balance: 50000, hidden: false, movs: [{ id: 1, type: 'in', title: 'Saldo inicial de práctica', sub: 'Mercado Pago', amount: 50000, ts: Date.now(), op: newOp() }] });
 let S; try { S = JSON.parse(store.get()) || initialState(); } catch (e) { S = initialState(); }
 S.contacts = S.contacts || [];
+/* Los contactos que venían de fábrica (Carla, Lucas, Alejandro Ruarte, etc.) pasan a ser contactos guardados, editables y eliminables. */
+if (!S.seeded) { const seeds = [...SUG, ...REC.filter(c => !c.vos)].filter(c => !S.contacts.some(x => x.a === c.a)).map(c => ({ ...c, custom: 1 })); S.contacts = [...S.contacts, ...seeds]; S.seeded = 1; }
+SUG.length = 0; for (let i = REC.length - 1; i >= 0; i--) if (!REC[i].vos) REC.splice(i, 1);
 S.custom = S.custom || {};
 const YO0 = { ...YO }; Object.assign(YO, S.me || {}); applyMe();
 
@@ -291,7 +294,7 @@ function addMov(m) { const mov = { id: Date.now(), ts: Date.now(), op: newOp(), 
 /* ================= TRANSFERIR / PAGAR ================= */
 let MODE = 'transfer', CUR = [];
 function openTransfer(mode) {
-  MODE = mode; const pay = mode === 'pay'; CUR = pay ? MERCH : [...SUG, ...(S.contacts || []), ...REC];
+  MODE = mode; const pay = mode === 'pay'; CUR = pay ? MERCH : [...SUG, ...REC, ...(S.contacts || [])];
   push(`${bar(`<span id="tIcons" class="flex gap-2.5">${sqBtn('cal', "toast('Transferencias programadas: no disponible en el simulador.')")}${sqBtn('globe', "toast('Transferencias al exterior: no disponible en el simulador.')")}<span class="relative">${sqBtn('apps', "toast('Más opciones: no disponible en el simulador.')")}<i class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--ind)]"></i></span></span>`)}
     <h1 id="tTitle" class="px-4 mt-7 text-[28px] font-bold">${pay ? 'Pagar' : 'Transferir'}</h1>
     <div class="mx-4 mt-5 h-[50px] border-2 border-[#8F95CF] focus-within:border-[var(--ind)] rounded-2xl px-4 flex items-center gap-2">
@@ -767,11 +770,12 @@ function oldReceipt(m) {
 }
 
 /* ================= Función secreta: mi cuenta y contactos ficticios ================= */
-let C_IMG = null;
+let C_IMG = null, EDIT = null;
 const fmtCuit = d => `${d.slice(0, 2)}-${d.slice(2, 10)}-${d[10]}`;
 function vosName(n) { const w = n.trim().split(/\s+/); return w.length > 1 ? [w[w.length - 1], ...w.slice(0, -1)].join(' ') : w[0]; }
 function applyMe() { REC[0].n = vosName(YO.nombre); REC[0].a = YO.alias; }
-function updBankPrev() { const b = $('#c_badge'); if (b) b.innerHTML = badge({ n: ($('#c_bank').value.trim() || 'Banco'), img: C_IMG }, 44); }
+function updBankPrev() { const b = $('#c_badge'); if (!b) return; const nm = $('#c_bank').value.trim().replace(/\s+/g, ' '), o = EDIT !== null && S.contacts[EDIT];
+  b.innerHTML = o && typeof o.bk[0] === 'string' && !C_IMG && nm === rawName(o.bk[0]) ? badge(o.bk[0], 44) : badge({ n: nm || 'Banco', img: C_IMG }, 44); }
 function pickBankImg(inp) {
   const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader();
   r.onload = () => { const im = new Image(); im.onload = () => { const z = 96, k = Math.min(im.width, im.height), cv = document.createElement('canvas'); cv.width = cv.height = z;
@@ -819,7 +823,7 @@ function renderCustom() {
     <div class="flex flex-col gap-1.5 shrink-0 items-stretch">${C.soundName ? '<button onclick="playSound()" class="text-center bg-[var(--soft)] text-[var(--ind)] rounded-xl px-4 py-2 text-sm font-semibold">Probar</button>' : ''}<label class="text-center border-2 border-dashed border-[#CBD0E6] rounded-xl px-4 py-2 text-[var(--ind)] text-sm font-semibold cursor-pointer">${C.soundName ? 'Cambiar' : 'Subir'}<input type="file" accept="audio/*" class="hidden" onchange="pickSound(this)"></label>${C.soundName ? '<button onclick="clearSound()" class="text-sm text-gray-500">Quitar</button>' : ''}</div></div></div>`;
 }
 function secretPage() {
-  C_IMG = null;
+  C_IMG = null; EDIT = null;
   open(head('Ajustes del simulador') +
     `<h4 class="font-semibold mb-1">Mi cuenta</h4><p class="text-sm text-gray-500 mb-3">Estos datos se usan en el saludo, en “Tus alias” y como origen en los comprobantes.</p>` +
     field('m_short', 'Nombre en el saludo (“Hola, …”)', 'Ej: Agustin', `value="${esc(YO.corto)}" autocomplete="off"`) +
@@ -837,7 +841,7 @@ function secretPage() {
       <label class="flex-1 text-center border-2 border-dashed border-[#CBD0E6] rounded-2xl py-3 text-[var(--ind)] font-semibold cursor-pointer">Subir foto<input type="file" accept="image/*" class="hidden" onchange="pickBankImg(this)"></label>
       <button onclick="C_IMG=null;updBankPrev()" class="text-sm text-gray-500 px-1">Quitar</button></div><p class="text-xs text-gray-400 mt-1">Sin foto, se usa un ícono con las iniciales del banco.</p></div>` +
     field('c_acc', 'CBU / CVU (22 números)', '0000000000000000000000', 'inputmode="numeric" maxlength="22" autocomplete="off"') + errBox +
-    ctaBtn('Guardar contacto', 'saveContact()') +
+    ctaBtn('Guardar contacto', 'saveContact()', '', 'id="c_save"') + `<button id="c_cancel" onclick="cancelEdit()" class="hidden w-full py-3 text-[var(--ind)] font-semibold text-sm">Cancelar edición</button>` +
     `<h4 class="font-semibold mt-7 mb-1">Contactos guardados</h4><div id="saved"></div>
      <div class="mt-8 pt-5 border-t border-gray-200"><p class="text-xs text-gray-500 mb-2">Reinicia el saldo y la actividad. Tu cuenta y los contactos guardados se conservan.</p>${ctaBtn('Reiniciar saldo y actividad', 'resetPrompt()', 'bg-[var(--soft)] text-red-600')}</div>`, () => { renderSaved(); renderCustom(); });
 }
@@ -845,7 +849,7 @@ function renderSaved() {
   const L = $('#saved'); if (!L) return; const list = S.contacts || [];
   L.innerHTML = list.length ? list.map((c, i) => `<div class="flex items-center gap-3 py-3 border-b border-gray-100">${badge(c.bk[0], 32)}
     <div class="flex-1 min-w-0"><p class="font-medium truncate">${esc(c.n)}</p><p class="text-xs text-gray-500 truncate">${esc(c.a)} · ${bname(c.bk[0])}</p></div>
-    <button onclick="delContact(${i})" class="text-sm text-red-600 font-medium px-2">Eliminar</button></div>`).join('')
+    <button onclick="editContact(${i})" class="text-sm text-[var(--ind)] font-medium px-2">Editar</button><button onclick="delContact(${i})" class="text-sm text-red-600 font-medium px-2">Eliminar</button></div>`).join('')
     : '<p class="text-sm text-gray-400 py-2">Todavía no cargaste contactos.</p>';
 }
 function saveContact() {
@@ -856,13 +860,26 @@ function saveContact() {
   if (cu.length !== 11) return err('El CUIT/CUIL tiene 11 números.');
   if (bn.length < 2) return err('Escribí el nombre del banco o billetera.');
   if (acc.length !== 22) return err('El CBU/CVU tiene 22 números (escribiste ' + acc.length + ').');
-  if ([...SUG, ...REC, ...MERCH, ...S.contacts].some(c => c.a === a)) return err('Ya existe un contacto con ese alias.');
-  S.contacts.push({ n, a, bk: [{ n: bn, img: C_IMG }], cuit: fmtCuit(cu), accT: acc.startsWith('0000003') ? 'CVU' : 'CBU', accV: acc, custom: 1 });
+  if ([...SUG, ...REC, ...MERCH, ...S.contacts.filter((_, i) => i !== EDIT)].some(c => c.a === a)) return err('Ya existe un contacto con ese alias.');
+  const editing = EDIT !== null, o = editing ? S.contacts[EDIT] : null; let bk = [{ n: bn, img: C_IMG }];
+  if (o && rawName(o.bk[0]) === bn) bk = typeof o.bk[0] === 'string' && !C_IMG ? o.bk : [{ n: bn, img: C_IMG }, ...o.bk.slice(1)];
+  const nc = { ...(o || {}), n, a, bk, cuit: fmtCuit(cu), accT: o && acc === o.accV ? o.accT : acc.startsWith('0000003') ? 'CVU' : 'CBU', accV: acc, custom: 1 };
+  if (editing) S.contacts[EDIT] = nc; else S.contacts.unshift(nc);
   try { render(); } catch (e) {}
-  err(''); ['c_alias', 'c_name', 'c_cuit', 'c_bank', 'c_acc'].forEach(id => $('#' + id).value = ''); C_IMG = null; updBankPrev();
-  renderSaved(); toast('Contacto guardado. Ya podés transferirle.');
+  err(''); cancelEdit(); renderSaved(); toast(editing ? 'Contacto actualizado.' : 'Contacto guardado. Ya podés transferirle.');
 }
-function delContact(i) { S.contacts.splice(i, 1); render(); renderSaved(); }
+function editContact(i) {
+  const c = S.contacts[i]; if (!c) return; EDIT = i; const b = c.bk[0];
+  $('#c_alias').value = c.a; $('#c_name').value = c.n; $('#c_cuit').value = c.cuit; $('#c_bank').value = rawName(b); $('#c_acc').value = c.accV;
+  C_IMG = typeof b === 'object' ? (b.img || null) : null; updBankPrev(); err('');
+  $('#c_save').textContent = 'Guardar cambios'; $('#c_cancel').classList.remove('hidden');
+  $('#c_alias').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Editando: modificá los datos y tocá “Guardar cambios”.');
+}
+function cancelEdit() {
+  EDIT = null; ['c_alias', 'c_name', 'c_cuit', 'c_bank', 'c_acc'].forEach(id => { const e = $('#' + id); if (e) e.value = ''; }); C_IMG = null; updBankPrev();
+  const sv = $('#c_save'), cn = $('#c_cancel'); if (sv) sv.textContent = 'Guardar contacto'; if (cn) cn.classList.add('hidden');
+}
+function delContact(i) { if (EDIT !== null) cancelEdit(); S.contacts.splice(i, 1); render(); renderSaved(); }
 function saveMe() {
   const sh = $('#m_short').value.trim(), nm = $('#m_name').value.trim().replace(/\s+/g, ' '), cu = $('#m_cuit').value.replace(/\D/g, ''), cvu = $('#m_cvu').value.replace(/\D/g, ''), al = $('#m_alias').value.trim().toLowerCase();
   const e = m => err(m, 'err2');
@@ -885,7 +902,7 @@ document.addEventListener('click', e => {
 });
 $('#eye').onclick = () => { S.hidden = !S.hidden; render(); };
 function resetPrompt() { open(head('Reiniciar simulador') + `<p class="text-sm text-gray-600 mb-4">Se borra la actividad y el saldo vuelve a ${money(50000)}.</p><div class="mt-auto flex flex-col gap-2">${ctaBtn('Reiniciar', 'resetAll()', 'bg-red-600 text-white')}${ctaBtn('Cancelar', 'pop()', 'text-[var(--ind)]')}</div>`); }
-function resetAll() { const keep = S.contacts || [], me = S.me || null, cu = S.custom || {}; store.del(); S = initialState(); S.contacts = keep; S.me = me; S.custom = cu; render(); closeAll(); }
+function resetAll() { const keep = S.contacts || [], me = S.me || null, cu = S.custom || {}, sd = S.seeded; store.del(); S = initialState(); S.contacts = keep; S.seeded = sd; S.me = me; S.custom = cu; render(); closeAll(); }
 render(); fixLogoAr(); loadSound();
 /* Si hay logo de apertura, se muestra un instante y se desvanece. */
 (function () { const sp = $('#splash'); if (!sp || sp.style.display !== 'block') return;
