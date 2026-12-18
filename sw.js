@@ -1,4 +1,4 @@
-const CACHE = 'mp-sim-v67';
+const CACHE = 'mp-sim-v17';
 const LOCAL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const TAILWIND = 'https://cdn.tailwindcss.com';
 
